@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@kubohiroya/turbowarp-document-source':
-        specifier: 0.4.1
-        version: 0.4.1
+        specifier: ^0.4.3
+        version: 0.4.3
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -280,8 +280,8 @@ packages:
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
 
-  '@kubohiroya/turbowarp-document-source@0.4.1':
-    resolution: {integrity: sha512-j8j8EVwJOLMVZ6ngRunNlDEGwifcGcSUiDLGffGrYrigVHF7zQr6hYTtmz4JyB3sno4SiLIdXnXREJ4FkHl8mw==}
+  '@kubohiroya/turbowarp-document-source@0.4.3':
+    resolution: {integrity: sha512-kOMTyPXB1AV4gJnm+pQ9rdF+EIqYOFinqA+RGWiCPUQ3Tjed1vIM+qjOuVn4ewkGBAdvhoD8zaIwjmSuCWazeA==}
     engines: {node: '>=22'}
 
   '@kubohiroya/turbowarp-extension-data-editor@0.11.5':
@@ -1553,7 +1553,7 @@ snapshots:
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
-  '@kubohiroya/turbowarp-document-source@0.4.1': {}
+  '@kubohiroya/turbowarp-document-source@0.4.3': {}
 
   '@kubohiroya/turbowarp-extension-data-editor@0.11.5(react@18.3.1)':
     dependencies:
