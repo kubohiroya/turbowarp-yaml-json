@@ -31,7 +31,7 @@ Run `pnpm run samples:build` after source/bundle changes and `pnpm run samples:c
 
 ## Requirements and safety
 
-- Node.js 24 or newer;
+- Node.js 22.18.0 or newer (24 or newer recommended);
 - pnpm through Corepack;
 - TurboWarp's unsandboxed extension option is not required.
 
