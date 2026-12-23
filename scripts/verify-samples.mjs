@@ -1,3 +1,4 @@
+import {Buffer} from 'node:buffer';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {cp, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
@@ -86,4 +87,33 @@ test('the Pages artifact contains directly downloadable SB3 and JS files', async
   const manifest = JSON.parse(await readFile(join(dir, 'samples/manifest.json'), 'utf8'));
   assert.deepEqual(await readFile(join(dir, '_site', manifest.extension.bundle)), await readFile(join(dir, manifest.extension.bundle)));
   await assert.rejects(readFile(join(dir, `_site/samples/${name}/project.json`)), {code: 'ENOENT'});
+});
+
+test('every embedded extension in the committed SB3s is a distributed file, byte for byte', async () => {
+  // TurboWarp Plus Editor opens a published official build without a question. One added line would
+  // make it a different file, so the sample carries the bundle itself.
+  const manifest = JSON.parse(await readFile(new URL('samples/manifest.json', root), 'utf8'));
+  for (const sample of manifest.samples) {
+    const bytes = await readFile(new URL(`samples/${sample.name}.sb3`, root));
+    let project;
+    for (let offset = 0; bytes.readUInt32LE(offset) === 0x04034b50;) {
+      assert.equal(bytes.readUInt16LE(offset + 8), 0, 'Expected ZIP STORE');
+      const length = bytes.readUInt32LE(offset + 18);
+      const nameEnd = offset + 30 + bytes.readUInt16LE(offset + 26);
+      const dataStart = nameEnd + bytes.readUInt16LE(offset + 28);
+      if (bytes.subarray(offset + 30, nameEnd).toString() === 'project.json') {
+        project = JSON.parse(bytes.subarray(dataStart, dataStart + length).toString());
+        break;
+      }
+      offset = dataStart + length;
+    }
+    assert.ok(project, 'SB3 must contain project.json');
+    for (const entry of [manifest.extension, ...(manifest.extension.dependencies ?? [])]) {
+      if (!entry.bundle) continue;
+      const [type, code] = project.extensionURLs[entry.id].split(',');
+      assert.equal(type, 'data:application/javascript;base64');
+      const bundle = await readFile(new URL(entry.bundle, root));
+      assert.ok(Buffer.from(code, 'base64').equals(bundle), `${entry.id}: embedded code differs from ${entry.bundle}`);
+    }
+  }
 });

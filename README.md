@@ -12,9 +12,9 @@ A TurboWarp extension for safely parsing YAML/JSON text or building structured d
 
 ## Runnable sample
 
-[**Open the demo in TurboWarp Editor**](https://turbowarp.org/editor?project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-yaml-json%2Fsamples%2Fyaml-json-roundtrip.sb3) · [Download the SB3](https://kubohiroya.github.io/turbowarp-yaml-json/samples/yaml-json-roundtrip.sb3)
+[**Open the demo in TurboWarp Plus Editor**](https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=en&project_url=https%3A%2F%2Fkubohiroya.github.io%2Fturbowarp-yaml-json%2Fsamples%2Fyaml-json-roundtrip.sb3) · [Download the SB3](https://kubohiroya.github.io/turbowarp-yaml-json/samples/yaml-json-roundtrip.sb3)
 
-Choose **Allow** and click the green flag.
+Click the green flag.
 Parse succeeds; JSON and YAML contain name and score 7.
 
 Editable sources and expected results: [`samples/README.md`](samples/README.md).
