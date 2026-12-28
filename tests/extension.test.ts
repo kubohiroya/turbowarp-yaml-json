@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {YamlJsonExtension} from '../src/extension.js';
 
@@ -25,6 +26,38 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('Japanese labels', () => {
+  type Info = {
+    blocks: Array<{opcode: string; text: string; arguments: Record<string, unknown>}>;
+    menus: unknown;
+  };
+  const infoIn = (language: string) => {
+    const setup = vi.fn();
+    const translate = Object.assign((text: string) => text, {language, setup});
+    const host = {...Scratch, translate: translate as unknown as typeof Scratch.translate};
+    const info = new YamlJsonExtension(host).getInfo() as Info;
+    // Bundled extensions share the registered messages, so this one must leave them alone.
+    expect(setup).not.toHaveBeenCalled();
+    return info;
+  };
+
+  it('labels every block, keeps each argument once and lists the labels in the README', () => {
+    const readme = readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
+    for (const block of infoIn('ja').blocks) {
+      expect(block.text).toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+      expect([...block.text.matchAll(/\[(\w+)\]/gu)].map((match) => match[1]).sort()).toEqual(
+        Object.keys(block.arguments).sort()
+      );
+      expect(readme).toContain('`' + block.text + '`');
+    }
+  });
+
+  it('keeps English elsewhere, and the menu values saved in projects', () => {
+    expect(infoIn('en').blocks.map((block) => block.text)).toContain('render YAML [FRAGMENT]');
+    expect(infoIn('ja').menus).toEqual(infoIn('en').menus);
+  });
 });
 
 describe('YamlJsonExtension', () => {
