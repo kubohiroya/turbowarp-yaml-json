@@ -99,15 +99,16 @@ Creates a string value.
 | Opcode | `string` |
 | `VALUE` | String, default: `sensor` |
 
-### `number [VALUE]`
+### `number [VALUE] [ON_ERROR]`
 
-Creates a finite number value.
+Creates a finite number value. Any other input, including an empty one, is an error.
 
 | Property | Value |
 |---|---|
 | Type | Reporter |
 | Opcode | `number` |
 | `VALUE` | Number, default: `21` |
+| `ON_ERROR` | String, default: `continue` |
 
 ### `boolean [VALUE]`
 
@@ -268,6 +269,15 @@ Reports the one-based column of the most recent parse failure, or zero when unav
 | Type | Reporter |
 | Opcode | `lastParseColumn` |
 
+### `last YAML/JSON build error`
+
+Reports why the most recently built, rendered, or validated data failed, starting with a stable error code, or an empty string when it succeeded.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `lastError` |
+
 <!-- END GENERATED BLOCKS -->
 
 ## Important behavior
@@ -275,6 +285,24 @@ Reports the one-based column of the most recent parse failure, or zero when unav
 Scratch reporter blocks exchange opaque `turbowarp-yaml-json:v1:` values while builder blocks are chained. Ordinary strings passed into value positions become string values. Final output is produced only by `render YAML [FRAGMENT]` or `render JSON [FRAGMENT]`.
 
 Top-level `concat` merges object/map fragments when all children are maps or pairs. Other top-level combinations render as a sequence-like list of values for JSON value conversion.
+
+## Values that are not numbers, and what a failure does
+
+`number [VALUE]` accepts finite numbers and text that is a finite number once surrounding spaces are removed. `abc`, `12px`, empty or blank text, `Infinity`, `NaN`, and Booleans are the error `INVALID_NUMBER`. Use `boolean [VALUE]` for Booleans.
+
+Each block has its own setting for what happens then.
+
+| Setting | Behavior |
+|---|---|
+| if it fails, continue (default) | Returns a value that stands for the error. `pair`, `map`, `sequence`, `concat`, and the other builders that receive it pass the error on instead of building wrong data. `render JSON` and `render YAML` return an empty string, `JSON Schema … accepts data …?` returns false, and `validate JSON Schema …` returns the error. |
+| if it fails, stop this script | The script containing the block ends there, including the callers of a custom block. Other scripts keep running. |
+
+- Change it under "When it fails" in the form that opens from the block's icon. In an editor with these forms, the setting is hidden on the block while it has its default.
+- `last YAML/JSON build error` reports the error of the most recently built, rendered, or validated data, with its first cause and the received value, or an empty string when it succeeded and after the green flag. Parse failures are still reported by `last parse diagnostic`.
+- The editor also shows a bubble at the failed block and a notice at the bottom, once per block until the next green flag.
+- An extension loaded in a sandbox can neither stop a script nor warn, so it continues even with "if it fails, stop this script".
+
+**Changed from earlier versions**: up to 0.12.6 a value that is not a number silently became 0. This includes variables that are still empty. Where 0 is wanted, calculate `0 + variable` before passing it to `number`. The TypeScript function `numberValue()` also throws a `TypeError` for a number that is not finite instead of returning 0.
 
 ## Integrated-build module API
 

@@ -148,3 +148,9 @@ describe('YAML/JSON builder API', () => {
     expect(result.diagnostic.code).toBe('MAX_DEPTH_EXCEEDED');
   });
 });
+
+it('refuses a number that is not finite instead of replacing it with zero', () => {
+  for (const value of [NaN, Infinity, -Infinity])
+    expect(() => numberValue(value)).toThrow(TypeError);
+  expect(numberValue(0)).toEqual({kind: 'scalar', value: 0});
+});

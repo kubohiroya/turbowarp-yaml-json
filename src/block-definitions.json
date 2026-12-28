@@ -4,6 +4,10 @@
     "parseFormat": {
       "acceptReporters": false,
       "items": ["auto", "YAML", "JSON"]
+    },
+    "failureMode": {
+      "acceptReporters": false,
+      "items": ["continue", "stop"]
     }
   },
   "blocks": [
@@ -17,9 +21,16 @@
     {
       "opcode": "number",
       "blockType": "REPORTER",
-      "text": "number [VALUE]",
-      "description": "Creates a finite number value.",
-      "arguments": {"VALUE": {"type": "NUMBER", "defaultValue": 21}}
+      "text": "number [VALUE] [ON_ERROR]",
+      "description": "Creates a finite number value. Any other input, including an empty one, is an error.",
+      "arguments": {
+        "VALUE": {"type": "NUMBER", "defaultValue": 21},
+        "ON_ERROR": {
+          "type": "STRING",
+          "defaultValue": "continue",
+          "menu": "failureMode"
+        }
+      }
     },
     {
       "opcode": "boolean",
@@ -156,6 +167,13 @@
       "blockType": "REPORTER",
       "text": "last parse error column",
       "description": "Reports the one-based column of the most recent parse failure, or zero when unavailable.",
+      "arguments": {}
+    },
+    {
+      "opcode": "lastError",
+      "blockType": "REPORTER",
+      "text": "last YAML/JSON build error",
+      "description": "Reports why the most recently built, rendered, or validated data failed, starting with a stable error code, or an empty string when it succeeded.",
       "arguments": {}
     }
   ]

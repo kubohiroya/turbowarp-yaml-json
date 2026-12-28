@@ -1,49 +1,56 @@
-import type { ScratchApi, TurboWarpExtension } from './runtime-api.js';
+import type { BlockUtility, ScratchApi, TurboWarpExtension } from './runtime-api.js';
 export declare class YamlJsonExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly fixedInputs;
+    private buildError;
+    /** Set once the editor's Blockly is there; a player has none and shows no warnings. */
+    private notice?;
+    private hidesDefaultFailureMode;
+    private disposed;
+    private readonly failureModesChecked;
     constructor(scratch: ScratchApi);
     private lastParse;
     dispose(): void;
     getInfo(): Record<string, unknown>;
     string(args: {
         VALUE: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     number(args: {
         VALUE: unknown;
-    }): string;
+        ON_ERROR?: unknown;
+    }, util?: BlockUtility): string;
     boolean(args: {
         VALUE: unknown;
-    }): string;
-    nullValue(): string;
+    }, util?: BlockUtility): string;
+    nullValue(_args?: unknown, util?: BlockUtility): string;
     pair(args: {
         KEY: unknown;
         VALUE: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     map(args: {
         ENTRIES: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     sequence(args: {
         ITEMS: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     concat(args: {
         LEFT: unknown;
         RIGHT: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     renderYaml(args: {
         FRAGMENT: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     renderJson(args: {
         FRAGMENT: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     validateSchema(args: {
         SCHEMA: unknown;
         FRAGMENT: unknown;
-    }): string;
+    }, util?: BlockUtility): string;
     isValidSchema(args: {
         SCHEMA: unknown;
         FRAGMENT: unknown;
-    }): boolean;
+    }, util?: BlockUtility): boolean;
     parseText(args: {
         TEXT: unknown;
         FORMAT: unknown;
@@ -53,5 +60,18 @@ export declare class YamlJsonExtension implements TurboWarpExtension {
     lastParseDiagnostic(): string;
     lastParseLine(): number;
     lastParseColumn(): number;
+    lastError(): string;
+    /**
+     * Runs a block unless an input already stands for an error, which then stays the reported cause.
+     * A stage monitor reads its block all the time, so it neither reports nor clears errors.
+     */
+    private build;
+    private reportFailure;
+    private readonly clearFailures;
+    private readonly addMissingFailureModes;
+    private readonly onProjectLoaded;
+    private failureText;
+    /** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
+    private connectEditor;
     private toScratchBlock;
 }

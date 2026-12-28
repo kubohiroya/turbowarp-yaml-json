@@ -41,6 +41,11 @@
       ]
     },
     {
+      "opcode": "lastError",
+      "blockType": "REPORTER",
+      "arguments": []
+    },
+    {
       "opcode": "lastParseColumn",
       "blockType": "REPORTER",
       "arguments": []
@@ -84,6 +89,11 @@
       "opcode": "number",
       "blockType": "REPORTER",
       "arguments": [
+        {
+          "id": "ON_ERROR",
+          "type": "STRING",
+          "menu": "failureMode"
+        },
         {
           "id": "VALUE",
           "type": "NUMBER"
@@ -175,6 +185,10 @@
     }
   ],
   "menus": [
+    {
+      "id": "failureMode",
+      "acceptReporters": false
+    },
     {
       "id": "parseFormat",
       "acceptReporters": false
