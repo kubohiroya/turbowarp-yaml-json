@@ -3,6 +3,8 @@ export interface TurboWarpExtension {
 }
 
 export interface ScratchTranslate {
+  /** The language the editor shows, when the host tells it. */
+  readonly language?: string;
   (text: string): string;
   (
     message: {default: string; description?: string},

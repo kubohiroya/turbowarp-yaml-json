@@ -44,6 +44,31 @@ parse対象はblockへ直接渡された文字列だけです。この拡張はf
 
 追加されたparse blockは既存builder blockを変更しない追加APIです。問題がある場合はparse blockを使わず、従来どおりfragment構築blockでJSON相当の値を作る運用へ戻せます。
 
+## 日本語の画面での表示
+
+エディターを日本語で使うと、ブロックは次の右列のように表示されます。この文書の例は英語の表示で書いています。
+
+| 英語の表示 | 日本語の表示 |
+|---|---|
+| `string [VALUE]` | `文字列 [VALUE]` |
+| `number [VALUE]` | `数値 [VALUE]` |
+| `boolean [VALUE]` | `真偽値 [VALUE]` |
+| `null` | `空の値（null）` |
+| `pair key [KEY] value [VALUE]` | `キー [KEY] と値 [VALUE] の組` |
+| `map [ENTRIES]` | `マップ [ENTRIES]` |
+| `sequence [ITEMS]` | `配列 [ITEMS]` |
+| `[LEFT] followed by [RIGHT]` | `[LEFT] に続けて [RIGHT]` |
+| `render YAML [FRAGMENT]` | `[FRAGMENT] の YAML 表記` |
+| `render JSON [FRAGMENT]` | `[FRAGMENT] の JSON 表記` |
+| `validate JSON Schema [SCHEMA] data [FRAGMENT]` | `JSON Schema [SCHEMA] でデータ [FRAGMENT] を検証した結果` |
+| `JSON Schema [SCHEMA] accepts data [FRAGMENT]?` | `JSON Schema [SCHEMA] にデータ [FRAGMENT] が合う` |
+| `parse [TEXT] as [FORMAT]` | `[TEXT] を読み込んだデータ（形式 [FORMAT]）` |
+| `last parse succeeded?` | `最後の読み込みに成功した` |
+| `last parse format` | `最後の読み込みの形式` |
+| `last parse diagnostic` | `最後の読み込みの診断` |
+| `last parse error line` | `最後の読み込みのエラーの行` |
+| `last parse error column` | `最後の読み込みのエラーの列` |
+
 ## 統合ビルド用module API
 
 このソースのbuildは、単体JSとは別に、統合用のESM入口`./bundle-module`と

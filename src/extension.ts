@@ -1,6 +1,7 @@
 import type {ScratchApi, TurboWarpExtension} from './runtime-api.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import {extensionConfig} from './config.js';
+import {isJapanese, japaneseLabels} from './japanese-labels.js';
 import definitions from './block-definitions.json' with {type: 'json'};
 import {
   booleanValue,
@@ -197,7 +198,9 @@ export class YamlJsonExtension implements TurboWarpExtension {
     return {
       opcode: block.opcode,
       blockType: this.scratch.BlockType[block.blockType],
-      text: this.scratch.translate(block.text),
+      text:
+        (isJapanese(this.scratch.translate) ? japaneseLabels[block.opcode] : undefined) ??
+        this.scratch.translate(block.text),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,
