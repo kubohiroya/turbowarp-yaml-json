@@ -1,5 +1,6 @@
 import {parseFixedNumberInput} from '@kubohiroya/turbowarp-extension-data-editor/schema';
 import type {FixedInputBinding, FixedInputEditorOptions, JsonValue, LiteralValue} from '@kubohiroya/turbowarp-extension-data-editor';
+import {FAILURE_MODES, failureModeText, type FailureMode} from './failure-mode.js';
 import {fixedInputBundle} from './fixed-input-schema.js';
 const extensionId = "kubohiroyayamljson";
 const repository = "turbowarp-yaml-json";
@@ -13,6 +14,15 @@ const fields: readonly Field[] = [
     "choices": [],
     "normalization": "identity",
     "shape": "math_number.NUM",
+    "maxBytes": false
+  },
+  {
+    "opcode": "number",
+    "argument": "ON_ERROR",
+    "control": "enum",
+    "choices": FAILURE_MODES,
+    "normalization": "identity",
+    "shape": "direct-field-dropdown",
     "maxBytes": false
   },
   {
@@ -51,9 +61,15 @@ function normalizeChoice(field: Field, raw: string): string {
   }
   return raw;
 }
-function binding(field: Field): FixedInputBinding {
+type Translate = (text: string) => string;
+/** Labels follow the editor's language; the saved values do not. */
+function failureControl(translate: Translate): NonNullable<FixedInputBinding['control']> {
+  return {kind: 'enum', label: translate('When it fails'),
+    choices: FAILURE_MODES.map((value: FailureMode) => ({value, label: translate(failureModeText[value])}))};
+}
+function binding(field: Field, translate: Translate): FixedInputBinding {
   return {argument: field.argument, schemaBundle: fixedInputBundle(field.opcode, field.argument),
-    control: {kind: field.control, ...(field.control === 'enum' ? {choices: field.choices.map(value => ({value}))} : {})},
+    control: field.argument === 'ON_ERROR' ? failureControl(translate) : {kind: field.control, ...(field.control === 'enum' ? {choices: field.choices.map(value => ({value}))} : {})},
     read(value) {return field.control === 'number' ? existingFixedNumber(value) : normalizeChoice(field, literalString(value));},
     encode(value) {
       if (field.control === 'number') {
@@ -77,12 +93,13 @@ function binding(field: Field): FixedInputBinding {
     }
   };
 }
-export const fixedInputEditors: readonly FixedInputEditorOptions[] = [...new Set(fields.map(f => f.opcode))].map(opcode => ({
+export const createFixedInputEditors = (translate: Translate = text => text): readonly FixedInputEditorOptions[] => [...new Set(fields.map(f => f.opcode))].map(opcode => ({
   apiVersion: 1, extensionId, editorId: `${opcode}-fixed-inputs`, opcodes: [`${extensionId}_${opcode}`],
-  contractId: `${repository}/${opcode}`, contractRevision: 'fixed-inputs-v1',
-  bindings: fields.filter(field => field.opcode === opcode).map(binding),
+  contractId: `${repository}/${opcode}`, contractRevision: opcode === 'number' ? 'fixed-inputs-v2' : 'fixed-inputs-v1',
+  bindings: fields.filter(field => field.opcode === opcode).map(field => binding(field, translate)),
   validationContext: () => ({consumerId: repository, nowMs: 0, settings: null})
 }));
+export const fixedInputEditors = createFixedInputEditors();
 
 interface OptionalFixedHost {
   gui?: {blockEditors?: {apiVersion?: number; registerFixedInputEditor?: (definition: FixedInputEditorOptions) => () => void}};
@@ -94,7 +111,7 @@ interface OptionalFixedHost {
  * stays loaded for the next project: they are registered again once that project has loaded.
  * Only the owner's dispose is final.
  */
-export function fixedInputRegistration(scratch: unknown) {
+export function fixedInputRegistration(scratch: unknown, translate?: Translate) {
   const host = (scratch ?? {}) as OptionalFixedHost;
   let active: unknown;
   let membership = '';
@@ -111,7 +128,7 @@ export function fixedInputRegistration(scratch: unknown) {
   };
   const register = (visibleOpcodes: readonly string[]) => {
     const api = host.gui?.blockEditors;
-    const definitions = fixedInputEditors.filter(definition => definition.opcodes.every(opcode => visibleOpcodes.includes(opcode)));
+    const definitions = createFixedInputEditors(translate).filter(definition => definition.opcodes.every(opcode => visibleOpcodes.includes(opcode)));
     const key = definitions.map(definition => definition.editorId).join(',');
     if (api === active && membership === key) return;
     clear();

@@ -7,6 +7,13 @@
       "properties": {
         "VALUE": {
           "type": "number"
+        },
+        "ON_ERROR": {
+          "type": "string",
+          "enum": [
+            "continue",
+            "stop"
+          ]
         }
       },
       "required": [

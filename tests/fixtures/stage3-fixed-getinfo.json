@@ -22,11 +22,16 @@
         {
           "opcode": "number",
           "blockType": "reporter",
-          "text": "number [VALUE]",
+          "text": "number [VALUE] [ON_ERROR]",
           "arguments": {
             "VALUE": {
               "type": "number",
               "defaultValue": 21
+            },
+            "ON_ERROR": {
+              "type": "string",
+              "defaultValue": "continue",
+              "menu": "failureMode"
             }
           }
         },
@@ -196,6 +201,12 @@
           "blockType": "reporter",
           "text": "last parse error column",
           "arguments": {}
+        },
+        {
+          "opcode": "lastError",
+          "blockType": "reporter",
+          "text": "last YAML/JSON build error",
+          "arguments": {}
         }
       ],
       "menus": {
@@ -205,6 +216,19 @@
             "auto",
             "YAML",
             "JSON"
+          ]
+        },
+        "failureMode": {
+          "acceptReporters": false,
+          "items": [
+            {
+              "text": "if it fails, continue",
+              "value": "continue"
+            },
+            {
+              "text": "if it fails, stop this script",
+              "value": "stop"
+            }
           ]
         }
       }

@@ -41,13 +41,95 @@ function parseFixedNumberInput(input) {
 		value
 	}) : invalidNumber;
 }
+/** The argument that chooses what a failing `number` does. Projects save the name and the values. */
+var FAILURE_ARGUMENT = "ON_ERROR";
+var FAILURE_MODES = ["continue", "stop"];
+var failureModeText = {
+	continue: "if it fails, continue",
+	stop: "if it fails, stop this script"
+};
+/** Japanese by English text. Chosen by the extension, which registers no shared messages. */
+var failureJapanese = {
+	[failureModeText.continue]: "失敗しても続行する",
+	[failureModeText.stop]: "失敗したら止める",
+	"When it fails": "失敗したとき",
+	"YAML/JSON: a block failed": "YAML/JSON：ブロックが失敗しました",
+	Close: "閉じる"
+};
+/**
+* Accepts finite numbers and the text of one. `Cast.toNumber` turns everything else into 0, which
+* would be saved or sent as if it had been the input.
+*/
+function readNumber(value) {
+	if (typeof value === "number" || typeof value === "string" && value.trim() !== "") {
+		const number = Number(value);
+		if (Number.isFinite(number)) return number;
+	}
+	const text = String(value);
+	const brief = text.length > 80 ? `${text.slice(0, 80)}…` : text;
+	return {
+		code: "INVALID_NUMBER",
+		text: `INVALID_NUMBER: Expected a finite number but received ${typeof value === "string" ? JSON.stringify(brief) : brief}.`
+	};
+}
+/**
+* Gives blocks saved before the setting existed the value the palette would, because an editor form
+* opens only when the block and the VM hold the same fields. Each sprite is checked once.
+*/
+function addMissingFailureModes(targets, opcode, checked) {
+	for (const target of targets) {
+		const { isOriginal, blocks } = target;
+		if (isOriginal === false || checked.has(target)) continue;
+		checked.add(target);
+		for (const block of Object.values(blocks?._blocks ?? {})) {
+			if (block.opcode !== opcode || block.fields?.["ON_ERROR"]) continue;
+			block.fields = {
+				...block.fields,
+				[FAILURE_ARGUMENT]: {
+					name: FAILURE_ARGUMENT,
+					value: "continue"
+				}
+			};
+		}
+	}
+}
+var HIDE_DEFAULT_EXTENSION = `${extensionConfig.id}_hide_default_failure_mode`;
+/**
+* Keeps the setting off a block while it has its default, since the block's form edits it, and shows
+* it once it says "stop". Returns false when this Blockly cannot do that; the setting then stays visible.
+*/
+function registerHideDefault(blockly) {
+	const extensions = blockly?.Extensions;
+	if (typeof extensions?.register !== "function") return false;
+	if (extensions.ALL_ && HIDE_DEFAULT_EXTENSION in extensions.ALL_) return true;
+	extensions.register(HIDE_DEFAULT_EXTENSION, function() {
+		const update = () => {
+			const field = this.getField(FAILURE_ARGUMENT);
+			field?.setVisible(field.getValue() !== "continue");
+		};
+		update();
+		const render = this.render;
+		if (typeof render !== "function") return;
+		this.render = (...args) => {
+			update();
+			return render.apply(this, args);
+		};
+	});
+	return true;
+}
 var block_editor_fixed_inputs_schema_default = {
 	$schema: "https://json-schema.org/draft/2020-12/schema",
 	$id: "https://kubohiroya.github.io/turbowarp-yaml-json/schemas/block-editor-fixed-inputs.schema.json",
 	$defs: {
 		"number": {
 			"type": "object",
-			"properties": { "VALUE": { "type": "number" } },
+			"properties": {
+				"VALUE": { "type": "number" },
+				"ON_ERROR": {
+					"type": "string",
+					"enum": ["continue", "stop"]
+				}
+			},
 			"required": ["VALUE"],
 			"additionalProperties": true
 		},
@@ -106,27 +188,39 @@ function fixedInputBundle(opcode, argument) {
 }
 var extensionId = "kubohiroyayamljson";
 var repository = "turbowarp-yaml-json";
-var fields = [{
-	"opcode": "number",
-	"argument": "VALUE",
-	"control": "number",
-	"choices": [],
-	"normalization": "identity",
-	"shape": "math_number.NUM",
-	"maxBytes": false
-}, {
-	"opcode": "parseText",
-	"argument": "FORMAT",
-	"control": "enum",
-	"choices": [
-		"auto",
-		"YAML",
-		"JSON"
-	],
-	"normalization": "parse-format",
-	"shape": "direct-field-dropdown",
-	"maxBytes": false
-}];
+var fields = [
+	{
+		"opcode": "number",
+		"argument": "VALUE",
+		"control": "number",
+		"choices": [],
+		"normalization": "identity",
+		"shape": "math_number.NUM",
+		"maxBytes": false
+	},
+	{
+		"opcode": "number",
+		"argument": "ON_ERROR",
+		"control": "enum",
+		"choices": FAILURE_MODES,
+		"normalization": "identity",
+		"shape": "direct-field-dropdown",
+		"maxBytes": false
+	},
+	{
+		"opcode": "parseText",
+		"argument": "FORMAT",
+		"control": "enum",
+		"choices": [
+			"auto",
+			"YAML",
+			"JSON"
+		],
+		"normalization": "parse-format",
+		"shape": "direct-field-dropdown",
+		"maxBytes": false
+	}
+];
 function literalString(value) {
 	if (typeof value !== "string") throw new TypeError("Expected a string literal.");
 	return value;
@@ -148,11 +242,22 @@ function normalizeChoice(field, raw) {
 	}
 	return raw;
 }
-function binding(field) {
+/** Labels follow the editor's language; the saved values do not. */
+function failureControl(translate) {
+	return {
+		kind: "enum",
+		label: translate("When it fails"),
+		choices: FAILURE_MODES.map((value) => ({
+			value,
+			label: translate(failureModeText[value])
+		}))
+	};
+}
+function binding(field, translate) {
 	return {
 		argument: field.argument,
 		schemaBundle: fixedInputBundle(field.opcode, field.argument),
-		control: {
+		control: field.argument === "ON_ERROR" ? failureControl(translate) : {
 			kind: field.control,
 			...field.control === "enum" ? { choices: field.choices.map((value) => ({ value })) } : {}
 		},
@@ -183,27 +288,28 @@ function binding(field) {
 		}
 	};
 }
-var fixedInputEditors = [...new Set(fields.map((f) => f.opcode))].map((opcode) => ({
+var createFixedInputEditors = (translate = (text) => text) => [...new Set(fields.map((f) => f.opcode))].map((opcode) => ({
 	apiVersion: 1,
 	extensionId,
 	editorId: `${opcode}-fixed-inputs`,
 	opcodes: [`${extensionId}_${opcode}`],
 	contractId: `${repository}/${opcode}`,
-	contractRevision: "fixed-inputs-v1",
-	bindings: fields.filter((field) => field.opcode === opcode).map(binding),
+	contractRevision: opcode === "number" ? "fixed-inputs-v2" : "fixed-inputs-v1",
+	bindings: fields.filter((field) => field.opcode === opcode).map((field) => binding(field, translate)),
 	validationContext: () => ({
 		consumerId: repository,
 		nowMs: 0,
 		settings: null
 	})
 }));
+createFixedInputEditors();
 /**
 * Registration follows the advertised opcode membership and the optional host capability.
 * Loading a project disposes the runtime, which releases the registrations, but the extension
 * stays loaded for the next project: they are registered again once that project has loaded.
 * Only the owner's dispose is final.
 */
-function fixedInputRegistration(scratch) {
+function fixedInputRegistration(scratch, translate) {
 	const host = scratch ?? {};
 	let active;
 	let membership = "";
@@ -220,7 +326,7 @@ function fixedInputRegistration(scratch) {
 	};
 	const register = (visibleOpcodes) => {
 		const api = host.gui?.blockEditors;
-		const definitions = fixedInputEditors.filter((definition) => definition.opcodes.every((opcode) => visibleOpcodes.includes(opcode)));
+		const definitions = createFixedInputEditors(translate).filter((definition) => definition.opcodes.every((opcode) => visibleOpcodes.includes(opcode)));
 		const key = definitions.map((definition) => definition.editorId).join(",");
 		if (api === active && membership === key) return;
 		clear();
@@ -273,7 +379,7 @@ function fixedInputRegistration(scratch) {
 */
 var japaneseLabels = {
 	string: "文字列 [VALUE]",
-	number: "数値 [VALUE]",
+	number: "数値 [VALUE] [ON_ERROR]",
 	boolean: "真偽値 [VALUE]",
 	nullValue: "空の値（null）",
 	pair: "キー [KEY] と値 [VALUE] の組",
@@ -289,22 +395,99 @@ var japaneseLabels = {
 	lastParseFormat: "最後の読み込みの形式",
 	lastParseDiagnostic: "最後の読み込みの診断",
 	lastParseLine: "最後の読み込みのエラーの行",
-	lastParseColumn: "最後の読み込みのエラーの列"
+	lastParseColumn: "最後の読み込みのエラーの列",
+	lastError: "直前の YAML/JSON 作成のエラー"
 };
 /** Whether the editor shows Japanese. Read on every call, because the language can change. */
 function isJapanese(translate) {
 	return /^ja(?:-|$)/iu.test(translate.language ?? "");
 }
+var MAX_LINES = 5;
+var STACK = "turbowarp-plus-failure-notices";
+/** Extensions share this element by its ID, so that notices shown together do not cover each other. */
+function noticeStack(document) {
+	const existing = document.getElementById(STACK);
+	if (existing) return existing;
+	const stack = document.createElement("div");
+	stack.id = STACK;
+	stack.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none";
+	document.body.append(stack);
+	return stack;
+}
+/**
+* A small notice over the editor. It holds plain text only, never takes the focus, and lets clicks
+* outside it through.
+*/
+function createFailureNotice(document, labels) {
+	const seen = /* @__PURE__ */ new Set();
+	let root = null;
+	let list = null;
+	const hide = () => {
+		root?.remove();
+		root = list = null;
+	};
+	const open = () => {
+		root = document.createElement("div");
+		root.setAttribute("role", "status");
+		root.dataset.yamlJsonFailures = "";
+		root.style.cssText = "position:relative;pointer-events:auto;box-sizing:border-box;max-width:min(480px,calc(100vw - 32px));padding:10px 40px 10px 14px;border-radius:8px;border:1px solid #d9822b;background:#fff8ee;color:#3d2a12;font:13px/1.5 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow-wrap:anywhere";
+		const title = document.createElement("strong");
+		title.textContent = labels.title;
+		list = document.createElement("ul");
+		list.style.cssText = "margin:4px 0 0;padding-left:18px";
+		const close = document.createElement("button");
+		close.type = "button";
+		close.title = labels.close;
+		close.setAttribute("aria-label", labels.close);
+		close.style.cssText = "position:absolute;top:6px;right:6px;width:28px;height:28px;padding:6px;border:0;background:none;color:inherit;cursor:pointer";
+		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		icon.setAttribute("viewBox", "0 0 16 16");
+		icon.setAttribute("aria-hidden", "true");
+		const cross = document.createElementNS("http://www.w3.org/2000/svg", "path");
+		cross.setAttribute("d", "M3 3l10 10M13 3L3 13");
+		cross.setAttribute("stroke", "currentColor");
+		cross.setAttribute("stroke-width", "2");
+		cross.setAttribute("stroke-linecap", "round");
+		icon.append(cross);
+		close.append(icon);
+		close.addEventListener("click", hide);
+		root.append(title, list, close);
+		noticeStack(document).append(root);
+		return list;
+	};
+	return {
+		show(key, text) {
+			if (seen.has(key)) return false;
+			seen.add(key);
+			const lines = list ?? open();
+			const line = document.createElement("li");
+			line.textContent = text;
+			lines.append(line);
+			while (lines.children.length > MAX_LINES) lines.firstElementChild?.remove();
+			return true;
+		},
+		clear() {
+			seen.clear();
+			hide();
+		}
+	};
+}
 var block_definitions_default = {
 	extensionName: "TurboWarp YAML/JSON",
-	menus: { "parseFormat": {
-		"acceptReporters": false,
-		"items": [
-			"auto",
-			"YAML",
-			"JSON"
-		]
-	} },
+	menus: {
+		"parseFormat": {
+			"acceptReporters": false,
+			"items": [
+				"auto",
+				"YAML",
+				"JSON"
+			]
+		},
+		"failureMode": {
+			"acceptReporters": false,
+			"items": ["continue", "stop"]
+		}
+	},
 	blocks: [
 		{
 			"opcode": "string",
@@ -319,12 +502,19 @@ var block_definitions_default = {
 		{
 			"opcode": "number",
 			"blockType": "REPORTER",
-			"text": "number [VALUE]",
-			"description": "Creates a finite number value.",
-			"arguments": { "VALUE": {
-				"type": "NUMBER",
-				"defaultValue": 21
-			} }
+			"text": "number [VALUE] [ON_ERROR]",
+			"description": "Creates a finite number value. Any other input, including an empty one, is an error.",
+			"arguments": {
+				"VALUE": {
+					"type": "NUMBER",
+					"defaultValue": 21
+				},
+				"ON_ERROR": {
+					"type": "STRING",
+					"defaultValue": "continue",
+					"menu": "failureMode"
+				}
+			}
 		},
 		{
 			"opcode": "boolean",
@@ -498,6 +688,13 @@ var block_definitions_default = {
 			"text": "last parse error column",
 			"description": "Reports the one-based column of the most recent parse failure, or zero when unavailable.",
 			"arguments": {}
+		},
+		{
+			"opcode": "lastError",
+			"blockType": "REPORTER",
+			"text": "last YAML/JSON build error",
+			"description": "Reports why the most recently built, rendered, or validated data failed, starting with a stable error code, or an empty string when it succeeded.",
+			"arguments": {}
 		}
 	]
 };
@@ -517,9 +714,10 @@ function stringValue(value) {
 	};
 }
 function numberValue(value) {
+	if (!Number.isFinite(value)) throw new TypeError("A number value must be finite.");
 	return {
 		kind: "scalar",
-		value: Number.isFinite(value) ? value : 0
+		value
 	};
 }
 function booleanValue(value) {
@@ -913,20 +1111,50 @@ function compareKeyCodePoints(left, right) {
 	return a.length - b.length;
 }
 var SERIALIZED_PREFIX = "turbowarp-yaml-json:v1:";
+/** Stands for data that could not be built. Blocks that receive it return it, never a value made of it. */
+var ERROR_PREFIX = `${SERIALIZED_PREFIX}{"kind":"error",`;
+var NUMBER_OPCODE = `${extensionConfig.id}_number`;
 var blockDefinitions = block_definitions_default.blocks;
 var menuDefinitions = block_definitions_default.menus;
 var YamlJsonExtension = class {
 	constructor(scratch) {
 		this.scratch = scratch;
+		this.buildError = "";
+		this.hidesDefaultFailureMode = false;
+		this.disposed = false;
+		this.failureModesChecked = /* @__PURE__ */ new WeakSet();
 		this.lastParse = {
 			success: false,
 			format: "",
 			diagnostic: null
 		};
-		this.fixedInputs = fixedInputRegistration(scratch);
+		this.clearFailures = () => {
+			this.buildError = "";
+			this.notice?.clear();
+		};
+		this.addMissingFailureModes = () => {
+			addMissingFailureModes(this.scratch.vm?.runtime?.targets ?? [], NUMBER_OPCODE, this.failureModesChecked);
+		};
+		this.onProjectLoaded = () => {
+			this.clearFailures();
+			this.addMissingFailureModes();
+		};
+		this.fixedInputs = fixedInputRegistration(scratch, (text) => this.failureText(text));
+		const runtime = scratch.vm?.runtime;
+		runtime?.on?.("PROJECT_START", this.clearFailures);
+		runtime?.on?.("PROJECT_LOADED", this.onProjectLoaded);
+		runtime?.on?.("PROJECT_CHANGED", this.addMissingFailureModes);
+		this.addMissingFailureModes();
+		this.connectEditor();
 	}
 	dispose() {
+		this.disposed = true;
 		this.fixedInputs.dispose();
+		const runtime = this.scratch.vm?.runtime;
+		runtime?.off?.("PROJECT_START", this.clearFailures);
+		runtime?.off?.("PROJECT_LOADED", this.onProjectLoaded);
+		runtime?.off?.("PROJECT_CHANGED", this.addMissingFailureModes);
+		this.clearFailures();
 	}
 	getInfo() {
 		this.fixedInputs.ensure(blockDefinitions.map((block) => `${extensionConfig.id}_${block.opcode}`));
@@ -938,45 +1166,53 @@ var YamlJsonExtension = class {
 			blocks: blockDefinitions.map((block) => this.toScratchBlock(block)),
 			menus: Object.fromEntries(Object.entries(menuDefinitions).map(([id, menu]) => [id, {
 				acceptReporters: menu.acceptReporters,
-				items: menu.items.map((item) => this.scratch.translate(item))
+				items: id === "failureMode" ? menu.items.map((value) => ({
+					text: this.failureText(failureModeText[value]),
+					value
+				})) : menu.items.map((item) => this.scratch.translate(item))
 			}]))
 		};
 	}
-	string(args) {
-		return encode(stringValue(this.scratch.Cast.toString(args.VALUE)));
+	string(args, util) {
+		return this.build([args.VALUE], util, () => encode(stringValue(this.scratch.Cast.toString(args.VALUE))), (error) => error);
 	}
-	number(args) {
-		return encode(numberValue(this.scratch.Cast.toNumber(args.VALUE)));
+	number(args, util) {
+		return this.build([args.VALUE], util, () => {
+			const number = readNumber(args.VALUE);
+			if (typeof number === "number") return encode(numberValue(number));
+			this.reportFailure(number.code, number.text, args.ON_ERROR === "stop", util);
+			return encodeError(number.text);
+		}, (error) => error);
 	}
-	boolean(args) {
-		return encode(booleanValue(this.scratch.Cast.toBoolean(args.VALUE)));
+	boolean(args, util) {
+		return this.build([args.VALUE], util, () => encode(booleanValue(this.scratch.Cast.toBoolean(args.VALUE))), (error) => error);
 	}
-	nullValue() {
-		return encode(nullValue());
+	nullValue(_args, util) {
+		return this.build([], util, () => encode(nullValue()), (error) => error);
 	}
-	pair(args) {
-		return encode(pair(this.scratch.Cast.toString(args.KEY), decodeOrString(this.scratch, args.VALUE)));
+	pair(args, util) {
+		return this.build([args.KEY, args.VALUE], util, () => encode(pair(this.scratch.Cast.toString(args.KEY), decodeOrString(this.scratch, args.VALUE))), (error) => error);
 	}
-	map(args) {
-		return encode(map(decodeOrString(this.scratch, args.ENTRIES, true)));
+	map(args, util) {
+		return this.build([args.ENTRIES], util, () => encode(map(decodeOrString(this.scratch, args.ENTRIES, true))), (error) => error);
 	}
-	sequence(args) {
-		return encode(sequence(decodeOrString(this.scratch, args.ITEMS, true)));
+	sequence(args, util) {
+		return this.build([args.ITEMS], util, () => encode(sequence(decodeOrString(this.scratch, args.ITEMS, true))), (error) => error);
 	}
-	concat(args) {
-		return encode(concat(decodeOrString(this.scratch, args.LEFT, true), decodeOrString(this.scratch, args.RIGHT, true)));
+	concat(args, util) {
+		return this.build([args.LEFT, args.RIGHT], util, () => encode(concat(decodeOrString(this.scratch, args.LEFT, true), decodeOrString(this.scratch, args.RIGHT, true))), (error) => error);
 	}
-	renderYaml(args) {
-		return renderYaml(decodeOrString(this.scratch, args.FRAGMENT, true));
+	renderYaml(args, util) {
+		return this.build([args.FRAGMENT], util, () => renderYaml(decodeOrString(this.scratch, args.FRAGMENT, true)), () => "");
 	}
-	renderJson(args) {
-		return renderJson(decodeOrString(this.scratch, args.FRAGMENT, true));
+	renderJson(args, util) {
+		return this.build([args.FRAGMENT], util, () => renderJson(decodeOrString(this.scratch, args.FRAGMENT, true)), () => "");
 	}
-	validateSchema(args) {
-		return formatValidationResult(validateWithJsonSchema(this.scratch.Cast.toString(args.SCHEMA), decodeOrString(this.scratch, args.FRAGMENT, true)));
+	validateSchema(args, util) {
+		return this.build([args.FRAGMENT], util, () => formatValidationResult(validateWithJsonSchema(this.scratch.Cast.toString(args.SCHEMA), decodeOrString(this.scratch, args.FRAGMENT, true))), errorText);
 	}
-	isValidSchema(args) {
-		return validateWithJsonSchema(this.scratch.Cast.toString(args.SCHEMA), decodeOrString(this.scratch, args.FRAGMENT, true)).valid;
+	isValidSchema(args, util) {
+		return this.build([args.FRAGMENT], util, () => validateWithJsonSchema(this.scratch.Cast.toString(args.SCHEMA), decodeOrString(this.scratch, args.FRAGMENT, true)).valid, () => false);
 	}
 	parseText(args) {
 		const result = parseData(this.scratch.Cast.toString(args.TEXT), normalizeParseFormat(this.scratch.Cast.toString(args.FORMAT)));
@@ -1005,9 +1241,56 @@ var YamlJsonExtension = class {
 	lastParseColumn() {
 		return this.lastParse.diagnostic?.column ?? 0;
 	}
+	lastError() {
+		return this.buildError;
+	}
+	/**
+	* Runs a block unless an input already stands for an error, which then stays the reported cause.
+	* A stage monitor reads its block all the time, so it neither reports nor clears errors.
+	*/
+	build(inputs, util, run, failed) {
+		const error = inputs.map((input) => this.scratch.Cast.toString(input)).find(isError);
+		if (!isMonitor(util)) this.buildError = error === void 0 ? "" : errorText(error);
+		return error === void 0 ? run() : failed(error);
+	}
+	reportFailure(code, text, stop, util) {
+		if (isMonitor(util)) return;
+		this.buildError = text;
+		if (!util?.thread) return;
+		const runtime = this.scratch.vm?.runtime;
+		const blockId = runningBlockId(util.thread);
+		if (stop) runtime?.sequencer?.retireThread(util.thread);
+		if (!this.notice) return;
+		const sprite = util.target.getName?.();
+		const isNew = this.notice.show(`${blockId ?? ""}/${code}`, sprite ? `${sprite}: ${text}` : text);
+		if (!blockId || !(isNew || util.thread.stackClick)) return;
+		try {
+			runtime?.visualReport?.(util.target, blockId, text);
+		} catch {}
+	}
+	failureText(text) {
+		const { translate } = this.scratch;
+		return (isJapanese(translate) ? failureJapanese[text] : void 0) ?? translate(text);
+	}
+	/** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
+	connectEditor() {
+		this.scratch.gui?.getBlockly?.().then((blockly) => {
+			if (this.disposed) return;
+			if (typeof document !== "undefined") this.notice = createFailureNotice(document, {
+				title: this.failureText("YAML/JSON: a block failed"),
+				close: this.failureText("Close")
+			});
+			const editors = this.scratch.gui?.blockEditors;
+			if (editors?.apiVersion !== 1 || typeof editors.registerFixedInputEditor !== "function") return;
+			this.hidesDefaultFailureMode = registerHideDefault(blockly);
+			if (!this.hidesDefaultFailureMode) return;
+			this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => void 0);
+		}).catch(() => void 0);
+	}
 	toScratchBlock(block) {
 		return {
 			opcode: block.opcode,
+			...block.opcode === "number" && this.hidesDefaultFailureMode ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			blockType: this.scratch.BlockType[block.blockType],
 			text: (isJapanese(this.scratch.translate) ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
@@ -1018,6 +1301,23 @@ var YamlJsonExtension = class {
 		};
 	}
 };
+function encodeError(text) {
+	return `${ERROR_PREFIX}"text":${JSON.stringify(text)}}`;
+}
+var isError = (value) => value.startsWith(ERROR_PREFIX);
+function errorText(error) {
+	try {
+		return String(JSON.parse(error.slice(23)).text);
+	} catch {
+		return "INVALID_NUMBER: Expected a finite number.";
+	}
+}
+var isMonitor = (util) => (util?.thread)?.updateMonitor === true;
+/** In the interpreter peekStack() names the enclosing command, and frame.op the reporter being run. */
+function runningBlockId(running) {
+	const thread = running;
+	return (thread.isCompiled ? void 0 : thread.peekStackFrame?.()?.op?.id) || thread.peekStack?.();
+}
 function normalizeParseFormat(value) {
 	const normalized = value.trim().toLowerCase();
 	if (normalized === "json" || normalized === "yaml") return normalized;

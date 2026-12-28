@@ -97,7 +97,8 @@ export function stringValue(value: string): DataScalar {
 }
 
 export function numberValue(value: number): DataScalar {
-  return {kind: 'scalar', value: Number.isFinite(value) ? value : 0};
+  if (!Number.isFinite(value)) throw new TypeError('A number value must be finite.');
+  return {kind: 'scalar', value};
 }
 
 export function booleanValue(value: boolean): DataScalar {

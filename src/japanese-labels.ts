@@ -5,7 +5,7 @@
  */
 export const japaneseLabels: Readonly<Record<string, string>> = {
   string: '文字列 [VALUE]',
-  number: '数値 [VALUE]',
+  number: '数値 [VALUE] [ON_ERROR]',
   boolean: '真偽値 [VALUE]',
   nullValue: '空の値（null）',
   pair: 'キー [KEY] と値 [VALUE] の組',
@@ -21,7 +21,8 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   lastParseFormat: '最後の読み込みの形式',
   lastParseDiagnostic: '最後の読み込みの診断',
   lastParseLine: '最後の読み込みのエラーの行',
-  lastParseColumn: '最後の読み込みのエラーの列'
+  lastParseColumn: '最後の読み込みのエラーの列',
+  lastError: '直前の YAML/JSON 作成のエラー'
 };
 
 /** Whether the editor shows Japanese. Read on every call, because the language can change. */

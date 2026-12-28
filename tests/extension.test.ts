@@ -56,7 +56,17 @@ describe('Japanese labels', () => {
 
   it('keeps English elsewhere, and the menu values saved in projects', () => {
     expect(infoIn('en').blocks.map((block) => block.text)).toContain('render YAML [FRAGMENT]');
-    expect(infoIn('ja').menus).toEqual(infoIn('en').menus);
+    const menus = (language: string) =>
+      infoIn(language).menus as Record<string, {items: Array<string | {value: string}>}>;
+    for (const [id, {items}] of Object.entries(menus('ja'))) {
+      const values = (list: typeof items) =>
+        list.map((item) => (typeof item === 'string' ? item : item.value));
+      expect(values(items)).toEqual(values(menus('en')[id]!.items));
+    }
+    expect(menus('ja').failureMode!.items).toEqual([
+      {text: '失敗しても続行する', value: 'continue'},
+      {text: '失敗したら止める', value: 'stop'}
+    ]);
   });
 });
 
