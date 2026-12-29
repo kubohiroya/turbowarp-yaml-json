@@ -15,7 +15,7 @@ export interface ScratchApi {
         unsandboxed: boolean;
         register(extension: TurboWarpExtension): void;
     };
-    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT', string>;
+    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT' | 'LOOP', string>;
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
     Cast: {
         toString(value: unknown): string;
@@ -51,6 +51,16 @@ export interface ScratchApi {
 export interface BlockUtility {
     target: object;
     thread: object;
+}
+/** The part a C-shaped block uses as well. */
+export interface BranchUtility extends BlockUtility {
+    /** What the block keeps between the runs of one use. */
+    readonly stackFrame: Record<string, unknown>;
+    /**
+     * Run the blocks inside. `true` runs the block again afterwards, one frame later. Hosts that know
+     * `'immediate'` run it again at once, and others treat it as `true`.
+     */
+    startBranch(branch: number, isLoop: boolean | 'immediate'): void;
 }
 export interface ExtensionModuleMetadata {
     readonly formatVersion: 1;

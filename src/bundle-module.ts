@@ -13,7 +13,7 @@ export type {
 export const bundleModuleMetadata: ExtensionModuleMetadata = Object.freeze({
   formatVersion: 1,
   id: extensionConfig.id,
-  unsandboxed: extensionConfig.unsandboxed ? 'required' : 'not-needed'
+  unsandboxed: extensionConfig.unsandboxed ? 'required' : 'optional'
 });
 
 /** The caller supplies the member host and owns registration and lifetime. */

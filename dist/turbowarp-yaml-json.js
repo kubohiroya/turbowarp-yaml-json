@@ -6727,6 +6727,12 @@ function fixedInputRegistration(scratch, translate) {
 * share that function, and would erase each other's labels.
 */
 var japaneseLabels = {
+	buildData: "[KIND] [NAME] を組み立てる",
+	nestEntry: "キー [KEY] に [KIND] を入れる",
+	setEntry: "キー [KEY] を [VALUE] にする",
+	nestItem: "[KIND] を加える",
+	addItem: "値 [VALUE] を加える",
+	builtData: "データ [NAME]",
 	string: "文字列 [VALUE]",
 	number: "数値 [VALUE] [ON_ERROR]",
 	boolean: "真偽値 [VALUE]",
@@ -6747,308 +6753,15 @@ var japaneseLabels = {
 	lastParseColumn: "最後の読み込みのエラーの列",
 	lastError: "直前の YAML/JSON 作成のエラー"
 };
+/** The kinds of data in the menu, by the value that projects save. */
+var japaneseKinds = {
+	map: "マップ",
+	sequence: "配列"
+};
 /** Whether the editor shows Japanese. Read on every call, because the language can change. */
 function isJapanese(translate) {
 	return /^ja(?:-|$)/iu.test(translate.language ?? "");
 }
-//#endregion
-//#region src/failure-notice.ts
-var MAX_LINES = 5;
-var STACK = "turbowarp-plus-failure-notices";
-/** Extensions share this element by its ID, so that notices shown together do not cover each other. */
-function noticeStack(document) {
-	const existing = document.getElementById(STACK);
-	if (existing) return existing;
-	const stack = document.createElement("div");
-	stack.id = STACK;
-	stack.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none";
-	document.body.append(stack);
-	return stack;
-}
-/**
-* A small notice over the editor. It holds plain text only, never takes the focus, and lets clicks
-* outside it through.
-*/
-function createFailureNotice(document, labels) {
-	const seen = /* @__PURE__ */ new Set();
-	let root = null;
-	let list = null;
-	const hide = () => {
-		root?.remove();
-		root = list = null;
-	};
-	const open = () => {
-		root = document.createElement("div");
-		root.setAttribute("role", "status");
-		root.dataset.yamlJsonFailures = "";
-		root.style.cssText = "position:relative;pointer-events:auto;box-sizing:border-box;max-width:min(480px,calc(100vw - 32px));padding:10px 40px 10px 14px;border-radius:8px;border:1px solid #d9822b;background:#fff8ee;color:#3d2a12;font:13px/1.5 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow-wrap:anywhere";
-		const title = document.createElement("strong");
-		title.textContent = labels.title;
-		list = document.createElement("ul");
-		list.style.cssText = "margin:4px 0 0;padding-left:18px";
-		const close = document.createElement("button");
-		close.type = "button";
-		close.title = labels.close;
-		close.setAttribute("aria-label", labels.close);
-		close.style.cssText = "position:absolute;top:6px;right:6px;width:28px;height:28px;padding:6px;border:0;background:none;color:inherit;cursor:pointer";
-		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-		icon.setAttribute("viewBox", "0 0 16 16");
-		icon.setAttribute("aria-hidden", "true");
-		const cross = document.createElementNS("http://www.w3.org/2000/svg", "path");
-		cross.setAttribute("d", "M3 3l10 10M13 3L3 13");
-		cross.setAttribute("stroke", "currentColor");
-		cross.setAttribute("stroke-width", "2");
-		cross.setAttribute("stroke-linecap", "round");
-		icon.append(cross);
-		close.append(icon);
-		close.addEventListener("click", hide);
-		root.append(title, list, close);
-		noticeStack(document).append(root);
-		return list;
-	};
-	return {
-		show(key, text) {
-			if (seen.has(key)) return false;
-			seen.add(key);
-			const lines = list ?? open();
-			const line = document.createElement("li");
-			line.textContent = text;
-			lines.append(line);
-			while (lines.children.length > MAX_LINES) lines.firstElementChild?.remove();
-			return true;
-		},
-		clear() {
-			seen.clear();
-			hide();
-		}
-	};
-}
-var block_definitions_default = {
-	extensionName: "TurboWarp YAML/JSON",
-	menus: {
-		"parseFormat": {
-			"acceptReporters": false,
-			"items": [
-				"auto",
-				"YAML",
-				"JSON"
-			]
-		},
-		"failureMode": {
-			"acceptReporters": false,
-			"items": ["continue", "stop"]
-		}
-	},
-	blocks: [
-		{
-			"opcode": "string",
-			"blockType": "REPORTER",
-			"text": "string [VALUE]",
-			"description": "Creates a string value.",
-			"arguments": { "VALUE": {
-				"type": "STRING",
-				"defaultValue": "sensor"
-			} }
-		},
-		{
-			"opcode": "number",
-			"blockType": "REPORTER",
-			"text": "number [VALUE] [ON_ERROR]",
-			"description": "Creates a finite number value. Any other input, including an empty one, is an error.",
-			"arguments": {
-				"VALUE": {
-					"type": "NUMBER",
-					"defaultValue": 21
-				},
-				"ON_ERROR": {
-					"type": "STRING",
-					"defaultValue": "continue",
-					"menu": "failureMode"
-				}
-			}
-		},
-		{
-			"opcode": "boolean",
-			"blockType": "REPORTER",
-			"text": "boolean [VALUE]",
-			"description": "Creates a boolean value.",
-			"arguments": { "VALUE": {
-				"type": "BOOLEAN",
-				"defaultValue": true
-			} }
-		},
-		{
-			"opcode": "nullValue",
-			"blockType": "REPORTER",
-			"text": "null",
-			"description": "Creates a null value.",
-			"arguments": {}
-		},
-		{
-			"opcode": "pair",
-			"blockType": "REPORTER",
-			"text": "pair key [KEY] value [VALUE]",
-			"description": "Creates a map key/value pair.",
-			"arguments": {
-				"KEY": {
-					"type": "STRING",
-					"defaultValue": "temperature"
-				},
-				"VALUE": {
-					"type": "STRING",
-					"defaultValue": "21"
-				}
-			}
-		},
-		{
-			"opcode": "map",
-			"blockType": "REPORTER",
-			"text": "map [ENTRIES]",
-			"description": "Creates an object/map from pair fragments.",
-			"arguments": { "ENTRIES": {
-				"type": "STRING",
-				"defaultValue": ""
-			} }
-		},
-		{
-			"opcode": "sequence",
-			"blockType": "REPORTER",
-			"text": "sequence [ITEMS]",
-			"description": "Creates an array/sequence from item fragments.",
-			"arguments": { "ITEMS": {
-				"type": "STRING",
-				"defaultValue": ""
-			} }
-		},
-		{
-			"opcode": "concat",
-			"blockType": "REPORTER",
-			"text": "[LEFT] followed by [RIGHT]",
-			"description": "Combines fragments without mutating either input.",
-			"arguments": {
-				"LEFT": {
-					"type": "STRING",
-					"defaultValue": ""
-				},
-				"RIGHT": {
-					"type": "STRING",
-					"defaultValue": ""
-				}
-			}
-		},
-		{
-			"opcode": "renderYaml",
-			"blockType": "REPORTER",
-			"text": "render YAML [FRAGMENT]",
-			"description": "Renders a fragment to YAML text.",
-			"arguments": { "FRAGMENT": {
-				"type": "STRING",
-				"defaultValue": ""
-			} }
-		},
-		{
-			"opcode": "renderJson",
-			"blockType": "REPORTER",
-			"text": "render JSON [FRAGMENT]",
-			"description": "Renders a fragment to formatted JSON text.",
-			"arguments": { "FRAGMENT": {
-				"type": "STRING",
-				"defaultValue": ""
-			} }
-		},
-		{
-			"opcode": "validateSchema",
-			"blockType": "REPORTER",
-			"text": "validate JSON Schema [SCHEMA] data [FRAGMENT]",
-			"description": "Returns JSON Schema validation details for the built data.",
-			"arguments": {
-				"SCHEMA": {
-					"type": "STRING",
-					"defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
-				},
-				"FRAGMENT": {
-					"type": "STRING",
-					"defaultValue": ""
-				}
-			}
-		},
-		{
-			"opcode": "isValidSchema",
-			"blockType": "BOOLEAN",
-			"text": "JSON Schema [SCHEMA] accepts data [FRAGMENT]?",
-			"description": "Reports whether the built data passes JSON Schema validation.",
-			"arguments": {
-				"SCHEMA": {
-					"type": "STRING",
-					"defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
-				},
-				"FRAGMENT": {
-					"type": "STRING",
-					"defaultValue": ""
-				}
-			}
-		},
-		{
-			"opcode": "parseText",
-			"blockType": "REPORTER",
-			"text": "parse [TEXT] as [FORMAT]",
-			"description": "Safely parses the provided YAML or JSON text into a fragment.",
-			"arguments": {
-				"TEXT": {
-					"type": "STRING",
-					"defaultValue": "name: sensor"
-				},
-				"FORMAT": {
-					"type": "STRING",
-					"defaultValue": "auto",
-					"menu": "parseFormat"
-				}
-			}
-		},
-		{
-			"opcode": "lastParseSucceeded",
-			"blockType": "BOOLEAN",
-			"text": "last parse succeeded?",
-			"description": "Reports whether the most recent parse operation succeeded.",
-			"arguments": {}
-		},
-		{
-			"opcode": "lastParseFormat",
-			"blockType": "REPORTER",
-			"text": "last parse format",
-			"description": "Reports the format selected by the most recent parse operation.",
-			"arguments": {}
-		},
-		{
-			"opcode": "lastParseDiagnostic",
-			"blockType": "REPORTER",
-			"text": "last parse diagnostic",
-			"description": "Reports the code, location, and message for the most recent parse failure.",
-			"arguments": {}
-		},
-		{
-			"opcode": "lastParseLine",
-			"blockType": "REPORTER",
-			"text": "last parse error line",
-			"description": "Reports the one-based line of the most recent parse failure, or zero when unavailable.",
-			"arguments": {}
-		},
-		{
-			"opcode": "lastParseColumn",
-			"blockType": "REPORTER",
-			"text": "last parse error column",
-			"description": "Reports the one-based column of the most recent parse failure, or zero when unavailable.",
-			"arguments": {}
-		},
-		{
-			"opcode": "lastError",
-			"blockType": "REPORTER",
-			"text": "last YAML/JSON build error",
-			"description": "Reports why the most recently built, rendered, or validated data failed, starting with a stable error code, or an empty string when it succeeded.",
-			"arguments": {}
-		}
-	]
-};
 //#endregion
 //#region node_modules/.pnpm/jsonc-parser@3.3.1/node_modules/jsonc-parser/lib/esm/impl/scanner.js
 var import_ajv = /* @__PURE__ */ __toESM(require_ajv(), 1);
@@ -13906,17 +13619,491 @@ function compareKeyCodePoints(left, right) {
 	return a.length - b.length;
 }
 //#endregion
+//#region src/tree.ts
+/** Builds data from the order in which C-shaped blocks open and close, one tree for each script. */
+var DataTree = class {
+	constructor() {
+		this.open = [];
+	}
+	get depth() {
+		return this.open.length;
+	}
+	openRoot(kind) {
+		if (this.open.length > 0) throw new TypeError("Data cannot be built inside other data.");
+		this.failure = void 0;
+		this.open.push({
+			kind,
+			key: void 0,
+			children: []
+		});
+	}
+	openEntry(key, kind) {
+		this.require("map");
+		this.open.push({
+			kind,
+			key,
+			children: []
+		});
+	}
+	openItem(kind) {
+		this.require("sequence");
+		this.open.push({
+			kind,
+			key: void 0,
+			children: []
+		});
+	}
+	setEntry(key, value) {
+		this.require("map").children.push(pair(key, value));
+	}
+	addItem(value) {
+		this.require("sequence").children.push(value);
+	}
+	/** Data made of an input that failed must not look complete. The first failure is the cause. */
+	fail(error, kind) {
+		this.require(kind);
+		this.failure ?? (this.failure = error);
+	}
+	/** Close everything opened after `depth`. */
+	closeTo(depth) {
+		while (this.open.length > Math.max(depth, 1)) {
+			const node = this.open.pop();
+			const parent = this.open.at(-1);
+			const value = settle(node);
+			parent.children.push(node.key === void 0 ? value : pair(node.key, value));
+		}
+	}
+	/** Close the root, and return the data or what made it fail. */
+	closeRoot() {
+		this.closeTo(1);
+		const root = this.open.pop();
+		return this.failure ?? (root ? settle(root) : nullValue());
+	}
+	require(kind) {
+		const node = this.open.at(-1);
+		if (!node) throw new TypeError("This block must be inside a block that builds data.");
+		if (node.kind !== kind) throw new TypeError(kind === "map" ? "A key can only be set directly inside a map." : "An item can only be added directly inside a sequence.");
+		return node;
+	}
+};
+function settle({ kind, children }) {
+	if (kind === "map") return map({
+		kind: "concat",
+		children
+	});
+	return {
+		kind: "sequence",
+		items: children.flatMap((child) => child.kind === "concat" ? child.children : [child]).filter((item) => item.kind !== "empty")
+	};
+}
+//#endregion
+//#region src/failure-notice.ts
+var MAX_LINES = 5;
+var STACK = "turbowarp-plus-failure-notices";
+/** Extensions share this element by its ID, so that notices shown together do not cover each other. */
+function noticeStack(document) {
+	const existing = document.getElementById(STACK);
+	if (existing) return existing;
+	const stack = document.createElement("div");
+	stack.id = STACK;
+	stack.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none";
+	document.body.append(stack);
+	return stack;
+}
+/**
+* A small notice over the editor. It holds plain text only, never takes the focus, and lets clicks
+* outside it through.
+*/
+function createFailureNotice(document, labels) {
+	const seen = /* @__PURE__ */ new Set();
+	let root = null;
+	let list = null;
+	const hide = () => {
+		root?.remove();
+		root = list = null;
+	};
+	const open = () => {
+		root = document.createElement("div");
+		root.setAttribute("role", "status");
+		root.dataset.yamlJsonFailures = "";
+		root.style.cssText = "position:relative;pointer-events:auto;box-sizing:border-box;max-width:min(480px,calc(100vw - 32px));padding:10px 40px 10px 14px;border-radius:8px;border:1px solid #d9822b;background:#fff8ee;color:#3d2a12;font:13px/1.5 sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25);overflow-wrap:anywhere";
+		const title = document.createElement("strong");
+		title.textContent = labels.title;
+		list = document.createElement("ul");
+		list.style.cssText = "margin:4px 0 0;padding-left:18px";
+		const close = document.createElement("button");
+		close.type = "button";
+		close.title = labels.close;
+		close.setAttribute("aria-label", labels.close);
+		close.style.cssText = "position:absolute;top:6px;right:6px;width:28px;height:28px;padding:6px;border:0;background:none;color:inherit;cursor:pointer";
+		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		icon.setAttribute("viewBox", "0 0 16 16");
+		icon.setAttribute("aria-hidden", "true");
+		const cross = document.createElementNS("http://www.w3.org/2000/svg", "path");
+		cross.setAttribute("d", "M3 3l10 10M13 3L3 13");
+		cross.setAttribute("stroke", "currentColor");
+		cross.setAttribute("stroke-width", "2");
+		cross.setAttribute("stroke-linecap", "round");
+		icon.append(cross);
+		close.append(icon);
+		close.addEventListener("click", hide);
+		root.append(title, list, close);
+		noticeStack(document).append(root);
+		return list;
+	};
+	return {
+		show(key, text) {
+			if (seen.has(key)) return false;
+			seen.add(key);
+			const lines = list ?? open();
+			const line = document.createElement("li");
+			line.textContent = text;
+			lines.append(line);
+			while (lines.children.length > MAX_LINES) lines.firstElementChild?.remove();
+			return true;
+		},
+		clear() {
+			seen.clear();
+			hide();
+		}
+	};
+}
+var block_definitions_default = {
+	extensionName: "TurboWarp YAML/JSON",
+	menus: {
+		"parseFormat": {
+			"acceptReporters": false,
+			"items": [
+				"auto",
+				"YAML",
+				"JSON"
+			]
+		},
+		"failureMode": {
+			"acceptReporters": false,
+			"items": ["continue", "stop"]
+		},
+		"dataKind": {
+			"acceptReporters": false,
+			"items": ["map", "sequence"]
+		}
+	},
+	blocks: [
+		{
+			"opcode": "buildData",
+			"blockType": "LOOP",
+			"text": "build [KIND] [NAME]",
+			"description": "Builds a map or a sequence from the blocks inside.",
+			"arguments": {
+				"KIND": {
+					"type": "STRING",
+					"defaultValue": "map",
+					"menu": "dataKind"
+				},
+				"NAME": {
+					"type": "STRING",
+					"defaultValue": "data"
+				}
+			}
+		},
+		{
+			"opcode": "nestEntry",
+			"blockType": "LOOP",
+			"text": "key [KEY] holds a [KIND]",
+			"description": "Sets a key of the surrounding map to a map or a sequence built from the blocks inside.",
+			"arguments": {
+				"KEY": {
+					"type": "STRING",
+					"defaultValue": "readings"
+				},
+				"KIND": {
+					"type": "STRING",
+					"defaultValue": "sequence",
+					"menu": "dataKind"
+				}
+			}
+		},
+		{
+			"opcode": "setEntry",
+			"blockType": "COMMAND",
+			"text": "set key [KEY] to [VALUE]",
+			"description": "Sets a key of the surrounding map to a string, or to the value of a reporter block.",
+			"arguments": {
+				"KEY": {
+					"type": "STRING",
+					"defaultValue": "name"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "sensor"
+				}
+			}
+		},
+		{
+			"opcode": "nestItem",
+			"blockType": "LOOP",
+			"text": "add a [KIND]",
+			"description": "Adds a map or a sequence built from the blocks inside to the surrounding sequence.",
+			"arguments": { "KIND": {
+				"type": "STRING",
+				"defaultValue": "map",
+				"menu": "dataKind"
+			} }
+		},
+		{
+			"opcode": "addItem",
+			"blockType": "COMMAND",
+			"text": "add item [VALUE]",
+			"description": "Adds a string, or the value of a reporter block, to the surrounding sequence.",
+			"arguments": { "VALUE": {
+				"type": "STRING",
+				"defaultValue": "apple"
+			} }
+		},
+		{
+			"opcode": "builtData",
+			"blockType": "REPORTER",
+			"text": "data [NAME]",
+			"description": "Returns data that was built before, to render, to validate, or to place in other data.",
+			"arguments": { "NAME": {
+				"type": "STRING",
+				"defaultValue": "data"
+			} }
+		},
+		{
+			"opcode": "string",
+			"blockType": "REPORTER",
+			"text": "string [VALUE]",
+			"description": "Creates a string value.",
+			"arguments": { "VALUE": {
+				"type": "STRING",
+				"defaultValue": "sensor"
+			} }
+		},
+		{
+			"opcode": "number",
+			"blockType": "REPORTER",
+			"text": "number [VALUE] [ON_ERROR]",
+			"description": "Creates a finite number value. Any other input, including an empty one, is an error.",
+			"arguments": {
+				"VALUE": {
+					"type": "NUMBER",
+					"defaultValue": 21
+				},
+				"ON_ERROR": {
+					"type": "STRING",
+					"defaultValue": "continue",
+					"menu": "failureMode"
+				}
+			}
+		},
+		{
+			"opcode": "boolean",
+			"blockType": "REPORTER",
+			"text": "boolean [VALUE]",
+			"description": "Creates a boolean value.",
+			"arguments": { "VALUE": {
+				"type": "BOOLEAN",
+				"defaultValue": true
+			} }
+		},
+		{
+			"opcode": "nullValue",
+			"blockType": "REPORTER",
+			"text": "null",
+			"description": "Creates a null value.",
+			"arguments": {}
+		},
+		{
+			"opcode": "pair",
+			"blockType": "REPORTER",
+			"text": "pair key [KEY] value [VALUE]",
+			"description": "Creates a map key/value pair.",
+			"arguments": {
+				"KEY": {
+					"type": "STRING",
+					"defaultValue": "temperature"
+				},
+				"VALUE": {
+					"type": "STRING",
+					"defaultValue": "21"
+				}
+			}
+		},
+		{
+			"opcode": "map",
+			"blockType": "REPORTER",
+			"text": "map [ENTRIES]",
+			"description": "Creates an object/map from pair fragments.",
+			"arguments": { "ENTRIES": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
+		},
+		{
+			"opcode": "sequence",
+			"blockType": "REPORTER",
+			"text": "sequence [ITEMS]",
+			"description": "Creates an array/sequence from item fragments.",
+			"arguments": { "ITEMS": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
+		},
+		{
+			"opcode": "concat",
+			"blockType": "REPORTER",
+			"text": "[LEFT] followed by [RIGHT]",
+			"description": "Combines fragments without mutating either input.",
+			"arguments": {
+				"LEFT": {
+					"type": "STRING",
+					"defaultValue": ""
+				},
+				"RIGHT": {
+					"type": "STRING",
+					"defaultValue": ""
+				}
+			}
+		},
+		{
+			"opcode": "renderYaml",
+			"blockType": "REPORTER",
+			"text": "render YAML [FRAGMENT]",
+			"description": "Renders a fragment to YAML text.",
+			"arguments": { "FRAGMENT": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
+		},
+		{
+			"opcode": "renderJson",
+			"blockType": "REPORTER",
+			"text": "render JSON [FRAGMENT]",
+			"description": "Renders a fragment to formatted JSON text.",
+			"arguments": { "FRAGMENT": {
+				"type": "STRING",
+				"defaultValue": ""
+			} }
+		},
+		{
+			"opcode": "validateSchema",
+			"blockType": "REPORTER",
+			"text": "validate JSON Schema [SCHEMA] data [FRAGMENT]",
+			"description": "Returns JSON Schema validation details for the built data.",
+			"arguments": {
+				"SCHEMA": {
+					"type": "STRING",
+					"defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
+				},
+				"FRAGMENT": {
+					"type": "STRING",
+					"defaultValue": ""
+				}
+			}
+		},
+		{
+			"opcode": "isValidSchema",
+			"blockType": "BOOLEAN",
+			"text": "JSON Schema [SCHEMA] accepts data [FRAGMENT]?",
+			"description": "Reports whether the built data passes JSON Schema validation.",
+			"arguments": {
+				"SCHEMA": {
+					"type": "STRING",
+					"defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
+				},
+				"FRAGMENT": {
+					"type": "STRING",
+					"defaultValue": ""
+				}
+			}
+		},
+		{
+			"opcode": "parseText",
+			"blockType": "REPORTER",
+			"text": "parse [TEXT] as [FORMAT]",
+			"description": "Safely parses the provided YAML or JSON text into a fragment.",
+			"arguments": {
+				"TEXT": {
+					"type": "STRING",
+					"defaultValue": "name: sensor"
+				},
+				"FORMAT": {
+					"type": "STRING",
+					"defaultValue": "auto",
+					"menu": "parseFormat"
+				}
+			}
+		},
+		{
+			"opcode": "lastParseSucceeded",
+			"blockType": "BOOLEAN",
+			"text": "last parse succeeded?",
+			"description": "Reports whether the most recent parse operation succeeded.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastParseFormat",
+			"blockType": "REPORTER",
+			"text": "last parse format",
+			"description": "Reports the format selected by the most recent parse operation.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastParseDiagnostic",
+			"blockType": "REPORTER",
+			"text": "last parse diagnostic",
+			"description": "Reports the code, location, and message for the most recent parse failure.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastParseLine",
+			"blockType": "REPORTER",
+			"text": "last parse error line",
+			"description": "Reports the one-based line of the most recent parse failure, or zero when unavailable.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastParseColumn",
+			"blockType": "REPORTER",
+			"text": "last parse error column",
+			"description": "Reports the one-based column of the most recent parse failure, or zero when unavailable.",
+			"arguments": {}
+		},
+		{
+			"opcode": "lastError",
+			"blockType": "REPORTER",
+			"text": "last YAML/JSON build error",
+			"description": "Reports why the most recently built, rendered, or validated data failed, starting with a stable error code, or an empty string when it succeeded.",
+			"arguments": {}
+		}
+	]
+};
+//#endregion
 //#region src/extension.ts
 var SERIALIZED_PREFIX = "turbowarp-yaml-json:v1:";
 /** Stands for data that could not be built. Blocks that receive it return it, never a value made of it. */
 var ERROR_PREFIX = `${SERIALIZED_PREFIX}{"kind":"error",`;
 var NUMBER_OPCODE = `${extensionConfig.id}_number`;
 var blockDefinitions = block_definitions_default.blocks;
+/** Blocks that build a tree follow the running script, which a sandboxed extension cannot see. */
+var treeOpcodes = /* @__PURE__ */ new Set([
+	"buildData",
+	"nestEntry",
+	"setEntry",
+	"nestItem",
+	"addItem",
+	"builtData"
+]);
+var KIND_MENU = "dataKind";
 var menuDefinitions = block_definitions_default.menus;
 var YamlJsonExtension = class {
 	constructor(scratch) {
 		this.scratch = scratch;
 		this.buildError = "";
+		this.trees = /* @__PURE__ */ new WeakMap();
+		this.builtByThread = /* @__PURE__ */ new WeakMap();
+		this.built = /* @__PURE__ */ new Map();
 		this.hidesDefaultFailureMode = false;
 		this.disposed = false;
 		this.failureModesChecked = /* @__PURE__ */ new WeakSet();
@@ -13954,21 +14141,47 @@ var YamlJsonExtension = class {
 		this.clearFailures();
 	}
 	getInfo() {
-		this.fixedInputs.ensure(blockDefinitions.map((block) => `${extensionConfig.id}_${block.opcode}`));
+		const visible = blockDefinitions.filter((block) => this.scratch.extensions?.unsandboxed || !treeOpcodes.has(block.opcode));
+		this.fixedInputs.ensure(visible.map((block) => `${extensionConfig.id}_${block.opcode}`));
 		return {
 			id: extensionConfig.id,
 			name: this.scratch.translate(block_definitions_default.extensionName),
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
-			blocks: blockDefinitions.map((block) => this.toScratchBlock(block)),
-			menus: Object.fromEntries(Object.entries(menuDefinitions).map(([id, menu]) => [id, {
+			blocks: visible.map((block) => this.toScratchBlock(block)),
+			menus: Object.fromEntries(Object.entries(menuDefinitions).filter(([id]) => this.scratch.extensions?.unsandboxed || id !== KIND_MENU).map(([id, menu]) => [id, {
 				acceptReporters: menu.acceptReporters,
 				items: id === "failureMode" ? menu.items.map((value) => ({
 					text: this.failureText(failureModeText[value]),
 					value
+				})) : id === KIND_MENU && isJapanese(this.scratch.translate) ? menu.items.map((value) => ({
+					text: japaneseKinds[value] ?? value,
+					value
 				})) : menu.items.map((item) => this.scratch.translate(item))
 			}]))
 		};
+	}
+	buildData(args, util) {
+		this.nest(util, (tree) => tree.openRoot(this.kind(args.KIND)), (tree) => {
+			const data = tree.closeRoot();
+			this.keep(util, args.NAME, typeof data === "string" ? data : encode(data));
+		});
+	}
+	nestEntry(args, util) {
+		this.nest(util, (tree) => tree.openEntry(this.scratch.Cast.toString(args.KEY), this.kind(args.KIND)), (tree, depth) => tree.closeTo(depth));
+	}
+	nestItem(args, util) {
+		this.nest(util, (tree) => tree.openItem(this.kind(args.KIND)), (tree, depth) => tree.closeTo(depth));
+	}
+	setEntry(args, util) {
+		this.build([args.KEY, args.VALUE], util, () => this.treeOf(util).setEntry(this.scratch.Cast.toString(args.KEY), decodeOrString(this.scratch, args.VALUE)), (error) => this.treeOf(util).fail(error, "map"));
+	}
+	addItem(args, util) {
+		this.build([args.VALUE], util, () => this.treeOf(util).addItem(decodeOrString(this.scratch, args.VALUE)), (error) => this.treeOf(util).fail(error, "sequence"));
+	}
+	builtData(args, util) {
+		const name = this.scratch.Cast.toString(args.NAME);
+		return this.builtByThread.get(util.thread)?.get(name) ?? this.built.get(name) ?? encodeError(`DATA_NOT_BUILT: No data named ${JSON.stringify(name)} has been built.`);
 	}
 	string(args, util) {
 		return this.build([args.VALUE], util, () => encode(stringValue(this.scratch.Cast.toString(args.VALUE))), (error) => error);
@@ -14041,6 +14254,36 @@ var YamlJsonExtension = class {
 	lastError() {
 		return this.buildError;
 	}
+	/** Runs twice for each use of a C-shaped block: before the blocks inside, and after them. */
+	nest(util, open, close) {
+		const tree = this.treeOf(util);
+		const depth = util.stackFrame.dataDepth;
+		if (typeof depth === "number") {
+			delete util.stackFrame.dataDepth;
+			close(tree, depth);
+			return;
+		}
+		const before = tree.depth;
+		open(tree);
+		util.stackFrame.dataDepth = before;
+		util.startBranch(1, "immediate");
+	}
+	treeOf(util) {
+		const tree = this.trees.get(util.thread) ?? new DataTree();
+		this.trees.set(util.thread, tree);
+		return tree;
+	}
+	keep(util, name, data) {
+		const key = this.scratch.Cast.toString(name);
+		const own = this.builtByThread.get(util.thread) ?? /* @__PURE__ */ new Map();
+		this.builtByThread.set(util.thread, own.set(key, data));
+		this.built.set(key, data);
+	}
+	kind(value) {
+		const kind = this.scratch.Cast.toString(value);
+		if (kind === "map" || kind === "sequence") return kind;
+		throw new TypeError(`Data must be a map or a sequence, not ${kind}.`);
+	}
 	/**
 	* Runs a block unless an input already stands for an error, which then stays the reported cause.
 	* A stage monitor reads its block all the time, so it neither reports nor clears errors.
@@ -14090,6 +14333,7 @@ var YamlJsonExtension = class {
 			...block.opcode === "number" && this.hidesDefaultFailureMode ? { extensions: [HIDE_DEFAULT_EXTENSION] } : {},
 			blockType: this.scratch.BlockType[block.blockType],
 			text: (isJapanese(this.scratch.translate) ? japaneseLabels[block.opcode] : void 0) ?? this.scratch.translate(block.text),
+			...block.blockType === "LOOP" ? { branchIconURI: null } : {},
 			arguments: Object.fromEntries(Object.entries(block.arguments).map(([name, argument]) => [name, {
 				type: this.scratch.ArgumentType[argument.type],
 				defaultValue: argument.defaultValue,
@@ -14154,7 +14398,7 @@ function isScalarValue(value) {
 Object.freeze({
 	formatVersion: 1,
 	id: extensionConfig.id,
-	unsandboxed: extensionConfig.unsandboxed ? "required" : "not-needed"
+	unsandboxed: extensionConfig.unsandboxed ? "required" : "optional"
 });
 /** The caller supplies the member host and owns registration and lifetime. */
 function createExtension(scratch) {

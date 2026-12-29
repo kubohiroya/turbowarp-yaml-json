@@ -90,7 +90,7 @@ it('imports without host access, instance creation or registration', async () =>
   expect(module.bundleModuleMetadata).toEqual({
     formatVersion: 1,
     id: 'kubohiroyayamljson',
-    unsandboxed: 'not-needed'
+    unsandboxed: 'optional'
   });
   expect(Object.isFrozen(module.bundleModuleMetadata)).toBe(true);
   expect(h.source).not.toHaveBeenCalled();
