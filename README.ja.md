@@ -22,6 +22,8 @@ TurboWarp 上で YAML／JSON 文字列を安全に parse するか、構造化�
 ## 概要
 
 - string、number、boolean、null の scalar 値を作れます。
+- C型ブロックを、データと同じ形に重ねてマップや配列を組み立てられます。このブロックだけは、サンドボックスなしでの読み込みが必要です。サンドボックス内では、値ブロックだけを使えます。
+- C型ブロックの中に入れた文字は文字列になります。数値、真偽値、nullには、それぞれの値ブロックを使います。値の作成に失敗すると、組み立てたデータ全体がエラーになります。
 - pair、map、sequence、concat で object/array 相当のデータを組み立てられます。
 - 呼び出し側から渡された YAML／JSON 文字列を、同じ fragment 表現へ安全に parse できます。
 - 同じデータを YAML または整形済み JSON として出力できます。
@@ -68,6 +70,12 @@ parse対象はblockへ直接渡された文字列だけです。この拡張はf
 
 | 英語の表示 | 日本語の表示 |
 |---|---|
+| `build [KIND] [NAME]` | `[KIND] [NAME] を組み立てる` |
+| `key [KEY] holds a [KIND]` | `キー [KEY] に [KIND] を入れる` |
+| `set key [KEY] to [VALUE]` | `キー [KEY] を [VALUE] にする` |
+| `add a [KIND]` | `[KIND] を加える` |
+| `add item [VALUE]` | `値 [VALUE] を加える` |
+| `data [NAME]` | `データ [NAME]` |
 | `string [VALUE]` | `文字列 [VALUE]` |
 | `number [VALUE] [ON_ERROR]` | `数値 [VALUE] [ON_ERROR]` |
 | `boolean [VALUE]` | `真偽値 [VALUE]` |

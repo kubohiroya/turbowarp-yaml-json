@@ -22,6 +22,7 @@ Run `pnpm run samples:build` after source/bundle changes and `pnpm run samples:c
 
 ## What it does
 
+- builds maps and sequences from C-shaped blocks that nest like the data;
 - creates string, number, boolean, and null scalar values;
 - creates map pairs, maps, sequences, and composed fragments;
 - safely parses caller-provided YAML or JSON text into the same fragment representation;
@@ -33,9 +34,29 @@ Run `pnpm run samples:build` after source/bundle changes and `pnpm run samples:c
 
 - Node.js 22.18.0 or newer (24 or newer recommended);
 - pnpm through Corepack;
-- TurboWarp's unsandboxed extension option is not required.
+- TurboWarp's unsandboxed extension option is required only for the C-shaped blocks. Without it, the extension offers the reporter blocks alone.
 
 Strings are quoted when rendered. Parsing is limited to the string passed directly to the block; it never reads files or accesses the network. YAML aliases and unknown tags are rejected, and parsing enforces a 256 KiB input limit, a nesting-depth limit of 64, and a node-count limit of 50,000. JSON Schema input is parsed as JSON and validation failures are returned as reporter text or boolean reporter values.
+
+## Build data with C-shaped blocks
+
+`build [KIND] [NAME]` surrounds the blocks that fill a map or a sequence. Inside a map, use `set key … to …` and `key … holds a …`. Inside a sequence, use `add item …` and `add a …`. Loops and conditions work inside them as they do elsewhere.
+
+```text
+build map [data]
+  set key [name] to [sensor]
+  key [readings] holds a sequence
+    add item (number [21])
+    add item (number [22])
+render JSON (data [data])
+```
+
+- Text is a string, so `21` typed into a block is the string `"21"`. Use the `number`, `boolean` and `null` reporter blocks for other values.
+- `data [NAME]` returns the value for `render JSON`, `render YAML`, the JSON Schema blocks, or a block that places it in other data. A script sees what it built itself before what other scripts built with the same name.
+- A value that failed makes the whole data fail, as it does in the reporter blocks. `last YAML/JSON build error` tells why.
+- The blocks belong to the script that runs them. A broadcast starts another script, so its blocks cannot add to this data. Use custom blocks instead.
+
+On hosts that support it, closing a block does not wait for the next frame. On others the result is the same, but each C-shaped block takes up to a frame while the stage is being redrawn, except in custom blocks that run without screen refresh.
 
 ## Installation
 
@@ -88,6 +109,69 @@ For `turbowarp-http-server`, pass the rendered string as the response body and s
 ## Block reference
 
 <!-- BEGIN GENERATED BLOCKS -->
+
+### `build [KIND] [NAME]`
+
+Builds a map or a sequence from the blocks inside.
+
+| Property | Value |
+|---|---|
+| Type | Loop |
+| Opcode | `buildData` |
+| `KIND` | String, default: `map` |
+| `NAME` | String, default: `data` |
+
+### `key [KEY] holds a [KIND]`
+
+Sets a key of the surrounding map to a map or a sequence built from the blocks inside.
+
+| Property | Value |
+|---|---|
+| Type | Loop |
+| Opcode | `nestEntry` |
+| `KEY` | String, default: `readings` |
+| `KIND` | String, default: `sequence` |
+
+### `set key [KEY] to [VALUE]`
+
+Sets a key of the surrounding map to a string, or to the value of a reporter block.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `setEntry` |
+| `KEY` | String, default: `name` |
+| `VALUE` | String, default: `sensor` |
+
+### `add a [KIND]`
+
+Adds a map or a sequence built from the blocks inside to the surrounding sequence.
+
+| Property | Value |
+|---|---|
+| Type | Loop |
+| Opcode | `nestItem` |
+| `KIND` | String, default: `map` |
+
+### `add item [VALUE]`
+
+Adds a string, or the value of a reporter block, to the surrounding sequence.
+
+| Property | Value |
+|---|---|
+| Type | Command |
+| Opcode | `addItem` |
+| `VALUE` | String, default: `apple` |
+
+### `data [NAME]`
+
+Returns data that was built before, to render, to validate, or to place in other data.
+
+| Property | Value |
+|---|---|
+| Type | Reporter |
+| Opcode | `builtData` |
+| `NAME` | String, default: `data` |
 
 ### `string [VALUE]`
 

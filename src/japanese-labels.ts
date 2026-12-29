@@ -4,6 +4,12 @@
  * share that function, and would erase each other's labels.
  */
 export const japaneseLabels: Readonly<Record<string, string>> = {
+  buildData: '[KIND] [NAME] を組み立てる',
+  nestEntry: 'キー [KEY] に [KIND] を入れる',
+  setEntry: 'キー [KEY] を [VALUE] にする',
+  nestItem: '[KIND] を加える',
+  addItem: '値 [VALUE] を加える',
+  builtData: 'データ [NAME]',
   string: '文字列 [VALUE]',
   number: '数値 [VALUE] [ON_ERROR]',
   boolean: '真偽値 [VALUE]',
@@ -24,6 +30,9 @@ export const japaneseLabels: Readonly<Record<string, string>> = {
   lastParseColumn: '最後の読み込みのエラーの列',
   lastError: '直前の YAML/JSON 作成のエラー'
 };
+
+/** The kinds of data in the menu, by the value that projects save. */
+export const japaneseKinds: Readonly<Record<string, string>> = {map: 'マップ', sequence: '配列'};
 
 /** Whether the editor shows Japanese. Read on every call, because the language can change. */
 export function isJapanese(translate: {readonly language?: string}): boolean {

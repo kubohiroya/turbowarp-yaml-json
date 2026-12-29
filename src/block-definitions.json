@@ -8,15 +8,111 @@
     "failureMode": {
       "acceptReporters": false,
       "items": ["continue", "stop"]
+    },
+    "dataKind": {
+      "acceptReporters": false,
+      "items": ["map", "sequence"]
     }
   },
   "blocks": [
+    {
+      "opcode": "buildData",
+      "blockType": "LOOP",
+      "text": "build [KIND] [NAME]",
+      "description": "Builds a map or a sequence from the blocks inside.",
+      "arguments": {
+        "KIND": {
+          "type": "STRING",
+          "defaultValue": "map",
+          "menu": "dataKind"
+        },
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "data"
+        }
+      }
+    },
+    {
+      "opcode": "nestEntry",
+      "blockType": "LOOP",
+      "text": "key [KEY] holds a [KIND]",
+      "description": "Sets a key of the surrounding map to a map or a sequence built from the blocks inside.",
+      "arguments": {
+        "KEY": {
+          "type": "STRING",
+          "defaultValue": "readings"
+        },
+        "KIND": {
+          "type": "STRING",
+          "defaultValue": "sequence",
+          "menu": "dataKind"
+        }
+      }
+    },
+    {
+      "opcode": "setEntry",
+      "blockType": "COMMAND",
+      "text": "set key [KEY] to [VALUE]",
+      "description": "Sets a key of the surrounding map to a string, or to the value of a reporter block.",
+      "arguments": {
+        "KEY": {
+          "type": "STRING",
+          "defaultValue": "name"
+        },
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "sensor"
+        }
+      }
+    },
+    {
+      "opcode": "nestItem",
+      "blockType": "LOOP",
+      "text": "add a [KIND]",
+      "description": "Adds a map or a sequence built from the blocks inside to the surrounding sequence.",
+      "arguments": {
+        "KIND": {
+          "type": "STRING",
+          "defaultValue": "map",
+          "menu": "dataKind"
+        }
+      }
+    },
+    {
+      "opcode": "addItem",
+      "blockType": "COMMAND",
+      "text": "add item [VALUE]",
+      "description": "Adds a string, or the value of a reporter block, to the surrounding sequence.",
+      "arguments": {
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "apple"
+        }
+      }
+    },
+    {
+      "opcode": "builtData",
+      "blockType": "REPORTER",
+      "text": "data [NAME]",
+      "description": "Returns data that was built before, to render, to validate, or to place in other data.",
+      "arguments": {
+        "NAME": {
+          "type": "STRING",
+          "defaultValue": "data"
+        }
+      }
+    },
     {
       "opcode": "string",
       "blockType": "REPORTER",
       "text": "string [VALUE]",
       "description": "Creates a string value.",
-      "arguments": {"VALUE": {"type": "STRING", "defaultValue": "sensor"}}
+      "arguments": {
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "sensor"
+        }
+      }
     },
     {
       "opcode": "number",
@@ -24,7 +120,10 @@
       "text": "number [VALUE] [ON_ERROR]",
       "description": "Creates a finite number value. Any other input, including an empty one, is an error.",
       "arguments": {
-        "VALUE": {"type": "NUMBER", "defaultValue": 21},
+        "VALUE": {
+          "type": "NUMBER",
+          "defaultValue": 21
+        },
         "ON_ERROR": {
           "type": "STRING",
           "defaultValue": "continue",
@@ -37,7 +136,12 @@
       "blockType": "REPORTER",
       "text": "boolean [VALUE]",
       "description": "Creates a boolean value.",
-      "arguments": {"VALUE": {"type": "BOOLEAN", "defaultValue": true}}
+      "arguments": {
+        "VALUE": {
+          "type": "BOOLEAN",
+          "defaultValue": true
+        }
+      }
     },
     {
       "opcode": "nullValue",
@@ -52,8 +156,14 @@
       "text": "pair key [KEY] value [VALUE]",
       "description": "Creates a map key/value pair.",
       "arguments": {
-        "KEY": {"type": "STRING", "defaultValue": "temperature"},
-        "VALUE": {"type": "STRING", "defaultValue": "21"}
+        "KEY": {
+          "type": "STRING",
+          "defaultValue": "temperature"
+        },
+        "VALUE": {
+          "type": "STRING",
+          "defaultValue": "21"
+        }
       }
     },
     {
@@ -61,14 +171,24 @@
       "blockType": "REPORTER",
       "text": "map [ENTRIES]",
       "description": "Creates an object/map from pair fragments.",
-      "arguments": {"ENTRIES": {"type": "STRING", "defaultValue": ""}}
+      "arguments": {
+        "ENTRIES": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
     },
     {
       "opcode": "sequence",
       "blockType": "REPORTER",
       "text": "sequence [ITEMS]",
       "description": "Creates an array/sequence from item fragments.",
-      "arguments": {"ITEMS": {"type": "STRING", "defaultValue": ""}}
+      "arguments": {
+        "ITEMS": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
     },
     {
       "opcode": "concat",
@@ -76,8 +196,14 @@
       "text": "[LEFT] followed by [RIGHT]",
       "description": "Combines fragments without mutating either input.",
       "arguments": {
-        "LEFT": {"type": "STRING", "defaultValue": ""},
-        "RIGHT": {"type": "STRING", "defaultValue": ""}
+        "LEFT": {
+          "type": "STRING",
+          "defaultValue": ""
+        },
+        "RIGHT": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -85,14 +211,24 @@
       "blockType": "REPORTER",
       "text": "render YAML [FRAGMENT]",
       "description": "Renders a fragment to YAML text.",
-      "arguments": {"FRAGMENT": {"type": "STRING", "defaultValue": ""}}
+      "arguments": {
+        "FRAGMENT": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
     },
     {
       "opcode": "renderJson",
       "blockType": "REPORTER",
       "text": "render JSON [FRAGMENT]",
       "description": "Renders a fragment to formatted JSON text.",
-      "arguments": {"FRAGMENT": {"type": "STRING", "defaultValue": ""}}
+      "arguments": {
+        "FRAGMENT": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
+      }
     },
     {
       "opcode": "validateSchema",
@@ -104,7 +240,10 @@
           "type": "STRING",
           "defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
         },
-        "FRAGMENT": {"type": "STRING", "defaultValue": ""}
+        "FRAGMENT": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -117,7 +256,10 @@
           "type": "STRING",
           "defaultValue": "{\"type\":\"object\",\"required\":[\"temperature\"]}"
         },
-        "FRAGMENT": {"type": "STRING", "defaultValue": ""}
+        "FRAGMENT": {
+          "type": "STRING",
+          "defaultValue": ""
+        }
       }
     },
     {
@@ -126,7 +268,10 @@
       "text": "parse [TEXT] as [FORMAT]",
       "description": "Safely parses the provided YAML or JSON text into a fragment.",
       "arguments": {
-        "TEXT": {"type": "STRING", "defaultValue": "name: sensor"},
+        "TEXT": {
+          "type": "STRING",
+          "defaultValue": "name: sensor"
+        },
         "FORMAT": {
           "type": "STRING",
           "defaultValue": "auto",

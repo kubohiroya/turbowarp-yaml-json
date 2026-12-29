@@ -3,12 +3,47 @@
   "id": "kubohiroyayamljson",
   "blocks": [
     {
+      "opcode": "addItem",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "boolean",
       "blockType": "REPORTER",
       "arguments": [
         {
           "id": "VALUE",
           "type": "BOOLEAN"
+        }
+      ]
+    },
+    {
+      "opcode": "buildData",
+      "blockType": "LOOP",
+      "arguments": [
+        {
+          "id": "KIND",
+          "type": "STRING",
+          "menu": "dataKind"
+        },
+        {
+          "id": "NAME",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "builtData",
+      "blockType": "REPORTER",
+      "arguments": [
+        {
+          "id": "NAME",
+          "type": "STRING"
         }
       ]
     },
@@ -77,6 +112,32 @@
         {
           "id": "ENTRIES",
           "type": "STRING"
+        }
+      ]
+    },
+    {
+      "opcode": "nestEntry",
+      "blockType": "LOOP",
+      "arguments": [
+        {
+          "id": "KEY",
+          "type": "STRING"
+        },
+        {
+          "id": "KIND",
+          "type": "STRING",
+          "menu": "dataKind"
+        }
+      ]
+    },
+    {
+      "opcode": "nestItem",
+      "blockType": "LOOP",
+      "arguments": [
+        {
+          "id": "KIND",
+          "type": "STRING",
+          "menu": "dataKind"
         }
       ]
     },
@@ -160,6 +221,20 @@
       ]
     },
     {
+      "opcode": "setEntry",
+      "blockType": "COMMAND",
+      "arguments": [
+        {
+          "id": "KEY",
+          "type": "STRING"
+        },
+        {
+          "id": "VALUE",
+          "type": "STRING"
+        }
+      ]
+    },
+    {
       "opcode": "string",
       "blockType": "REPORTER",
       "arguments": [
@@ -185,6 +260,10 @@
     }
   ],
   "menus": [
+    {
+      "id": "dataKind",
+      "acceptReporters": false
+    },
     {
       "id": "failureMode",
       "acceptReporters": false

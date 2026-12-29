@@ -1,8 +1,12 @@
-import type { BlockUtility, ScratchApi, TurboWarpExtension } from './runtime-api.js';
+import type { BlockUtility, BranchUtility, ScratchApi, TurboWarpExtension } from './runtime-api.js';
 export declare class YamlJsonExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly fixedInputs;
     private buildError;
+    private readonly trees;
+    /** What each script built. Scripts that answer requests at the same time use the same names. */
+    private readonly builtByThread;
+    private readonly built;
     /** Set once the editor's Blockly is there; a player has none and shows no warnings. */
     private notice?;
     private hidesDefaultFailureMode;
@@ -12,6 +16,27 @@ export declare class YamlJsonExtension implements TurboWarpExtension {
     private lastParse;
     dispose(): void;
     getInfo(): Record<string, unknown>;
+    buildData(args: {
+        KIND: unknown;
+        NAME: unknown;
+    }, util: BranchUtility): void;
+    nestEntry(args: {
+        KEY: unknown;
+        KIND: unknown;
+    }, util: BranchUtility): void;
+    nestItem(args: {
+        KIND: unknown;
+    }, util: BranchUtility): void;
+    setEntry(args: {
+        KEY: unknown;
+        VALUE: unknown;
+    }, util: BlockUtility): void;
+    addItem(args: {
+        VALUE: unknown;
+    }, util: BlockUtility): void;
+    builtData(args: {
+        NAME: unknown;
+    }, util: BlockUtility): string;
     string(args: {
         VALUE: unknown;
     }, util?: BlockUtility): string;
@@ -61,6 +86,11 @@ export declare class YamlJsonExtension implements TurboWarpExtension {
     lastParseLine(): number;
     lastParseColumn(): number;
     lastError(): string;
+    /** Runs twice for each use of a C-shaped block: before the blocks inside, and after them. */
+    private nest;
+    private treeOf;
+    private keep;
+    private kind;
     /**
      * Runs a block unless an input already stands for an error, which then stays the reported cause.
      * A stage monitor reads its block all the time, so it neither reports nor clears errors.

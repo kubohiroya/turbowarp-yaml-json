@@ -1,7 +1,7 @@
-import type {BlockUtility, ScratchApi, TurboWarpExtension} from './runtime-api.js';
+import type {BlockUtility, BranchUtility, ScratchApi, TurboWarpExtension} from './runtime-api.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import {extensionConfig} from './config.js';
-import {isJapanese, japaneseLabels} from './japanese-labels.js';
+import {isJapanese, japaneseKinds, japaneseLabels} from './japanese-labels.js';
 import {
   FAILURE_MENU,
   HIDE_DEFAULT_EXTENSION,
@@ -13,6 +13,7 @@ import {
   type BlocklyLike,
   type FailureMode
 } from './failure-mode.js';
+import {DataTree, type DataKind} from './tree.js';
 import {createFailureNotice, type FailureNotice} from './failure-notice.js';
 import definitions from './block-definitions.json' with {type: 'json'};
 import {
@@ -35,7 +36,7 @@ import {
   type ResolvedParseFormat
 } from './yaml-json.js';
 
-type BlockTypeName = 'REPORTER' | 'BOOLEAN';
+type BlockTypeName = 'REPORTER' | 'BOOLEAN' | 'COMMAND' | 'LOOP';
 type ArgumentTypeName = 'STRING' | 'NUMBER' | 'BOOLEAN';
 
 interface DefinitionArgument {
@@ -68,11 +69,25 @@ const SERIALIZED_PREFIX = 'turbowarp-yaml-json:v1:';
 const ERROR_PREFIX = `${SERIALIZED_PREFIX}{"kind":"error",`;
 const NUMBER_OPCODE = `${extensionConfig.id}_number`;
 const blockDefinitions = definitions.blocks as readonly BlockDefinition[];
+/** Blocks that build a tree follow the running script, which a sandboxed extension cannot see. */
+const treeOpcodes: ReadonlySet<string> = new Set([
+  'buildData',
+  'nestEntry',
+  'setEntry',
+  'nestItem',
+  'addItem',
+  'builtData'
+]);
+const KIND_MENU = 'dataKind';
 const menuDefinitions = definitions.menus as Record<string, MenuDefinition>;
 
 export class YamlJsonExtension implements TurboWarpExtension {
   private readonly fixedInputs: ReturnType<typeof fixedInputRegistration>;
   private buildError = '';
+  private readonly trees = new WeakMap<object, DataTree>();
+  /** What each script built. Scripts that answer requests at the same time use the same names. */
+  private readonly builtByThread = new WeakMap<object, Map<string, string>>();
+  private readonly built = new Map<string, string>();
   /** Set once the editor's Blockly is there; a player has none and shows no warnings. */
   private notice?: FailureNotice;
   private hidesDefaultFailureMode = false;
@@ -106,31 +121,94 @@ export class YamlJsonExtension implements TurboWarpExtension {
   }
 
   public getInfo(): Record<string, unknown> {
-    this.fixedInputs.ensure(
-      blockDefinitions.map((block) => `${extensionConfig.id}_${block.opcode}`)
+    const visible = blockDefinitions.filter(
+      (block) => this.scratch.extensions?.unsandboxed || !treeOpcodes.has(block.opcode)
     );
+    this.fixedInputs.ensure(visible.map((block) => `${extensionConfig.id}_${block.opcode}`));
     return {
       id: extensionConfig.id,
       name: this.scratch.translate(definitions.extensionName),
       docsURI: extensionConfig.docsURI,
       blockIconURI: extensionConfig.blockIconURI,
-      blocks: blockDefinitions.map((block) => this.toScratchBlock(block)),
+      blocks: visible.map((block) => this.toScratchBlock(block)),
       menus: Object.fromEntries(
-        Object.entries(menuDefinitions).map(([id, menu]) => [
-          id,
-          {
-            acceptReporters: menu.acceptReporters,
-            items:
-              id === FAILURE_MENU
-                ? menu.items.map((value) => ({
-                    text: this.failureText(failureModeText[value as FailureMode]),
-                    value
-                  }))
-                : menu.items.map((item) => this.scratch.translate(item))
-          }
-        ])
+        Object.entries(menuDefinitions)
+          .filter(([id]) => this.scratch.extensions?.unsandboxed || id !== KIND_MENU)
+          .map(([id, menu]) => [
+            id,
+            {
+              acceptReporters: menu.acceptReporters,
+              items:
+                id === FAILURE_MENU
+                  ? menu.items.map((value) => ({
+                      text: this.failureText(failureModeText[value as FailureMode]),
+                      value
+                    }))
+                  : id === KIND_MENU && isJapanese(this.scratch.translate)
+                    ? menu.items.map((value) => ({text: japaneseKinds[value] ?? value, value}))
+                    : menu.items.map((item) => this.scratch.translate(item))
+            }
+          ])
       )
     };
+  }
+
+  public buildData(args: {KIND: unknown; NAME: unknown}, util: BranchUtility): void {
+    this.nest(
+      util,
+      (tree) => tree.openRoot(this.kind(args.KIND)),
+      (tree) => {
+        const data = tree.closeRoot();
+        this.keep(util, args.NAME, typeof data === 'string' ? data : encode(data));
+      }
+    );
+  }
+
+  public nestEntry(args: {KEY: unknown; KIND: unknown}, util: BranchUtility): void {
+    this.nest(
+      util,
+      (tree) => tree.openEntry(this.scratch.Cast.toString(args.KEY), this.kind(args.KIND)),
+      (tree, depth) => tree.closeTo(depth)
+    );
+  }
+
+  public nestItem(args: {KIND: unknown}, util: BranchUtility): void {
+    this.nest(
+      util,
+      (tree) => tree.openItem(this.kind(args.KIND)),
+      (tree, depth) => tree.closeTo(depth)
+    );
+  }
+
+  public setEntry(args: {KEY: unknown; VALUE: unknown}, util: BlockUtility): void {
+    this.build(
+      [args.KEY, args.VALUE],
+      util,
+      () =>
+        this.treeOf(util).setEntry(
+          this.scratch.Cast.toString(args.KEY),
+          decodeOrString(this.scratch, args.VALUE)
+        ),
+      (error) => this.treeOf(util).fail(error, 'map')
+    );
+  }
+
+  public addItem(args: {VALUE: unknown}, util: BlockUtility): void {
+    this.build(
+      [args.VALUE],
+      util,
+      () => this.treeOf(util).addItem(decodeOrString(this.scratch, args.VALUE)),
+      (error) => this.treeOf(util).fail(error, 'sequence')
+    );
+  }
+
+  public builtData(args: {NAME: unknown}, util: BlockUtility): string {
+    const name = this.scratch.Cast.toString(args.NAME);
+    return (
+      this.builtByThread.get(util.thread)?.get(name) ??
+      this.built.get(name) ??
+      encodeError(`DATA_NOT_BUILT: No data named ${JSON.stringify(name)} has been built.`)
+    );
   }
 
   public string(args: {VALUE: unknown}, util?: BlockUtility): string {
@@ -306,6 +384,44 @@ export class YamlJsonExtension implements TurboWarpExtension {
     return this.buildError;
   }
 
+  /** Runs twice for each use of a C-shaped block: before the blocks inside, and after them. */
+  private nest(
+    util: BranchUtility,
+    open: (tree: DataTree) => void,
+    close: (tree: DataTree, depth: number) => void
+  ): void {
+    const tree = this.treeOf(util);
+    const depth = util.stackFrame.dataDepth;
+    if (typeof depth === 'number') {
+      delete util.stackFrame.dataDepth;
+      close(tree, depth);
+      return;
+    }
+    const before = tree.depth;
+    open(tree);
+    util.stackFrame.dataDepth = before;
+    util.startBranch(1, 'immediate');
+  }
+
+  private treeOf(util: BlockUtility): DataTree {
+    const tree = this.trees.get(util.thread) ?? new DataTree();
+    this.trees.set(util.thread, tree);
+    return tree;
+  }
+
+  private keep(util: BlockUtility, name: unknown, data: string): void {
+    const key = this.scratch.Cast.toString(name);
+    const own = this.builtByThread.get(util.thread) ?? new Map<string, string>();
+    this.builtByThread.set(util.thread, own.set(key, data));
+    this.built.set(key, data);
+  }
+
+  private kind(value: unknown): DataKind {
+    const kind = this.scratch.Cast.toString(value);
+    if (kind === 'map' || kind === 'sequence') return kind;
+    throw new TypeError(`Data must be a map or a sequence, not ${kind}.`);
+  }
+
   /**
    * Runs a block unless an input already stands for an error, which then stays the reported cause.
    * A stage monitor reads its block all the time, so it neither reports nor clears errors.
@@ -402,6 +518,8 @@ export class YamlJsonExtension implements TurboWarpExtension {
       text:
         (isJapanese(this.scratch.translate) ? japaneseLabels[block.opcode] : undefined) ??
         this.scratch.translate(block.text),
+      // These blocks run once, so they do not show the arrow of a loop.
+      ...(block.blockType === 'LOOP' ? {branchIconURI: null} : {}),
       arguments: Object.fromEntries(
         Object.entries(block.arguments).map(([name, argument]) => [
           name,
