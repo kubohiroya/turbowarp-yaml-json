@@ -6356,7 +6356,7 @@ var require_ajv = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	});
 }));
 //#endregion
-//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.11.5_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-schema.js
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-schema.js
 var numberToken = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/u;
 var invalidNumber = Object.freeze({
 	kind: "invalid",
@@ -6385,6 +6385,110 @@ function parseFixedNumberInput(input) {
 		token,
 		value
 	}) : invalidNumber;
+}
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-extension-data-editor@0.13.8_react@18.3.1/node_modules/@kubohiroya/turbowarp-extension-data-editor/dist/fixed-input-owner.js
+/** Registers at once, and again for each project until disposed. */
+function startRegistration(scratch, runtime, definitions) {
+	const { gui = {} } = scratch || {};
+	const api = gui.blockEditors;
+	if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+	const events = runtime || {};
+	const removers = [];
+	let registered = false;
+	let disposed = false;
+	let between = false;
+	const release = () => {
+		registered = false;
+		for (const remove of removers.splice(0).reverse()) remove();
+	};
+	const register = () => {
+		if (disposed || registered) return;
+		registered = true;
+		try {
+			for (const definition of definitions) {
+				const remove = api.registerFixedInputEditor(definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+				removers.push(remove);
+			}
+		} catch (error) {
+			release();
+			throw error;
+		}
+	};
+	const restore = () => {
+		between = false;
+		try {
+			register();
+		} catch (error) {
+			console.error("Fixed input editors were not registered again:", error);
+		}
+	};
+	const suspend = () => {
+		between = true;
+		release();
+	};
+	const dispose = () => {
+		if (disposed) return;
+		disposed = true;
+		if (events.off) {
+			events.off("RUNTIME_DISPOSED", suspend);
+			events.off("PROJECT_LOADED", restore);
+		}
+		release();
+	};
+	try {
+		register();
+		if (events.on) {
+			events.on("RUNTIME_DISPOSED", suspend);
+			events.on("PROJECT_LOADED", restore);
+		}
+	} catch (error) {
+		dispose();
+		throw error;
+	}
+	return {
+		register,
+		betweenProjects: () => between,
+		dispose
+	};
+}
+/**
+* For an extension whose blocks change: call `ensure` from each `getInfo`. It registers again only
+* when the blocks or the GUI changed, or when the editors are not registered now.
+*/
+function createFixedInputRegistration(scratch, definitions, { waitForProject = false } = {}) {
+	const host = scratch || {};
+	let current;
+	let activeApi;
+	let activeEditors = "";
+	let disposed = false;
+	const stop = () => {
+		const previous = current;
+		current = void 0;
+		if (previous) previous.dispose();
+	};
+	return {
+		ensure(opcodes) {
+			if (disposed) return;
+			const visible = definitions().filter((definition) => definition.opcodes.every((opcode) => opcodes.includes(opcode)));
+			const { gui = {}, vm = {} } = host;
+			const editors = visible.map(({ editorId }) => editorId).join("\n");
+			if (current && gui.blockEditors === activeApi && editors === activeEditors) {
+				if (!waitForProject || !current.betweenProjects()) current.register();
+				return;
+			}
+			stop();
+			if (!visible.length) return;
+			activeApi = gui.blockEditors;
+			activeEditors = editors;
+			current = startRegistration(scratch, vm.runtime, visible);
+		},
+		dispose() {
+			disposed = true;
+			stop();
+		}
+	};
 }
 //#endregion
 //#region src/failure-mode.ts
@@ -6654,75 +6758,7 @@ var createFixedInputEditors = (translate = (text) => text) => [...new Set(fields
 	})
 }));
 createFixedInputEditors();
-/**
-* Registration follows the advertised opcode membership and the optional host capability.
-* Loading a project disposes the runtime, which releases the registrations, but the extension
-* stays loaded for the next project: they are registered again once that project has loaded.
-* Only the owner's dispose is final.
-*/
-function fixedInputRegistration(scratch, translate) {
-	const host = scratch ?? {};
-	let active;
-	let membership = "";
-	const removers = [];
-	let stopped = false;
-	let released = false;
-	let requested = [];
-	const clear = () => {
-		host.vm?.runtime?.off?.("RUNTIME_DISPOSED", release);
-		host.vm?.runtime?.off?.("PROJECT_LOADED", restore);
-		for (const remove of removers.splice(0).reverse()) remove();
-		active = void 0;
-		membership = "";
-	};
-	const register = (visibleOpcodes) => {
-		const api = host.gui?.blockEditors;
-		const definitions = createFixedInputEditors(translate).filter((definition) => definition.opcodes.every((opcode) => visibleOpcodes.includes(opcode)));
-		const key = definitions.map((definition) => definition.editorId).join(",");
-		if (api === active && membership === key) return;
-		clear();
-		if (api?.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function" || !definitions.length) return;
-		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor.call(api, definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input cleanup.");
-				removers.push(remove);
-			}
-			active = api;
-			membership = key;
-			host.vm?.runtime?.on?.("RUNTIME_DISPOSED", release);
-		} catch (error) {
-			clear();
-			throw error;
-		}
-	};
-	/** The runtime of this project is gone; wait for the next project before registering again. */
-	const release = () => {
-		clear();
-		released = true;
-		host.vm?.runtime?.on?.("PROJECT_LOADED", restore);
-	};
-	const restore = () => {
-		if (stopped || !released) return;
-		released = false;
-		try {
-			register(requested);
-		} catch {}
-	};
-	const shutdown = () => {
-		stopped = true;
-		released = false;
-		clear();
-	};
-	return {
-		ensure(visibleOpcodes) {
-			requested = visibleOpcodes;
-			if (stopped || released) return;
-			register(visibleOpcodes);
-		},
-		dispose: shutdown
-	};
-}
+var fixedInputRegistration = (scratch, translate) => createFixedInputRegistration(scratch, () => createFixedInputEditors(translate), { waitForProject: true });
 //#endregion
 //#region src/japanese-labels.ts
 /**
