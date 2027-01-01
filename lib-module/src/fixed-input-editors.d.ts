@@ -4,14 +4,5 @@ export declare function existingFixedNumber(value: JsonValue | LiteralValue): nu
 type Translate = (text: string) => string;
 export declare const createFixedInputEditors: (translate?: Translate) => readonly FixedInputEditorOptions[];
 export declare const fixedInputEditors: readonly FixedInputEditorOptions<null>[];
-/**
- * Registration follows the advertised opcode membership and the optional host capability.
- * Loading a project disposes the runtime, which releases the registrations, but the extension
- * stays loaded for the next project: they are registered again once that project has loaded.
- * Only the owner's dispose is final.
- */
-export declare function fixedInputRegistration(scratch: unknown, translate?: Translate): {
-    ensure(visibleOpcodes: readonly string[]): void;
-    dispose: () => void;
-};
+export declare const fixedInputRegistration: (scratch: unknown, translate?: Translate) => import("@kubohiroya/turbowarp-extension-data-editor").FixedInputRegistration;
 export {};
