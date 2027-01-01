@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: optional
-// Version: 0.14.1
+// Version: 0.14.2
 // Package: @kubohiroya/turbowarp-yaml-json
 // Repository: https://github.com/kubohiroya/turbowarp-yaml-json
 
