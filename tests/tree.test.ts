@@ -119,7 +119,8 @@ describe('block list', () => {
   const opcodes = ({blocks}: Info) => blocks.map(({opcode}) => opcode);
 
   it('offers the C-shaped blocks first, and only outside the sandbox', () => {
-    expect(opcodes(info(true))).toEqual(definitions.blocks.map(({opcode}) => opcode));
+    expect([...opcodes(info(true))].sort()).toEqual(definitions.blocks.map(({opcode}) => opcode).sort());
+    expect(opcodes(info(true)).slice(0, 6)).toEqual(definitions.blocks.slice(0, 6).map(({opcode}) => opcode));
     expect(opcodes(info(false))).toEqual(opcodes(info(true)).slice(6));
     expect(info(false).menus).not.toHaveProperty('dataKind');
   });

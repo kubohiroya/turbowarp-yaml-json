@@ -10,9 +10,14 @@ beforeEach(() => vi.stubGlobal('Scratch', {
   vm: {runtime: {on: vi.fn(), off: vi.fn()}}
 }));
 afterEach(() => vi.unstubAllGlobals());
+/** The order belongs to the palette (tests/palette.test.ts). */
+const inOrder = (info: unknown) => {
+  const {blocks, ...rest} = info as {blocks: {opcode: string}[]};
+  return {...rest, blocks: [...blocks].sort((a, b) => a.opcode < b.opcode ? -1 : 1)};
+};
 it('retains the exact baseline getInfo with the legacy host capability', () => {
   const owner = new YamlJsonExtension(Scratch);
-  expect(owner.getInfo()).toEqual(baseline.find(s => s.id === 'native-default')!.getInfo);
+  expect(inOrder(owner.getInfo())).toEqual(inOrder(baseline.find(s => s.id === 'native-default')!.getInfo));
   void owner.dispose();
 });
 it('registers only the real visible opcodes once and disposes its own registrations', () => {
@@ -21,7 +26,7 @@ it('registers only the real visible opcodes once and disposes its own registrati
   const owner = new YamlJsonExtension(Scratch);
   const info = owner.getInfo();owner.getInfo();
   const expected = baseline.find(s => s.id === "native-default")!.getInfo;
-  expect(info).toEqual(expected);
+  expect(inOrder(info)).toEqual(inOrder(expected));
   expect(register).toHaveBeenCalledTimes(fixedInputEditors.length);
   const visible = ((info as {id: string; blocks: {opcode?: string}[]}).blocks).flatMap(b => b.opcode ? [`${(info as {id: string}).id}_${b.opcode}`] : []);
   for (const [options] of register.mock.calls as unknown as [{opcodes: string[]}][]) expect(options.opcodes.every(op => visible.includes(op))).toBe(true);

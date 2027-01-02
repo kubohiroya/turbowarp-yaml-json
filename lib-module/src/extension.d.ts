@@ -2,6 +2,7 @@ import type { BlockUtility, BranchUtility, ScratchApi, TurboWarpExtension } from
 export declare class YamlJsonExtension implements TurboWarpExtension {
     private readonly scratch;
     private readonly fixedInputs;
+    private readonly palette;
     private buildError;
     private readonly trees;
     /** What each script built. Scripts that answer requests at the same time use the same names. */
@@ -16,6 +17,8 @@ export declare class YamlJsonExtension implements TurboWarpExtension {
     private lastParse;
     dispose(): void;
     getInfo(): Record<string, unknown>;
+    /** The button under the blocks. */
+    toggleMoreBlocks(): void;
     buildData(args: {
         KIND: unknown;
         NAME: unknown;
@@ -103,5 +106,7 @@ export declare class YamlJsonExtension implements TurboWarpExtension {
     private failureText;
     /** Runs once the editor has its Blockly. Nothing here is needed to run a project. */
     private connectEditor;
+    /** A sandboxed extension cannot refresh its palette, so it has no button and shows every block. */
+    private paletteHost;
     private toScratchBlock;
 }

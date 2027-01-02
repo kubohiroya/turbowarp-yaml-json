@@ -1,3 +1,4 @@
+import { createPalette } from "@kubohiroya/turbowarp-runtime-adapter/palette";
 import { catchesErrors } from "@kubohiroya/turbowarp-runtime-adapter/ports";
 import Ajv from "ajv";
 import { parse, printParseErrorCode } from "jsonc-parser";
@@ -455,6 +456,77 @@ var japaneseKinds = {
 function isJapanese(translate) {
 	return /^ja(?:-|$)/iu.test(translate.language ?? "");
 }
+/** What the palette shows, in order. */
+var PALETTE = [
+	{
+		label: "Build data",
+		labelJa: "データを作る",
+		opcodes: [
+			"buildData",
+			"nestEntry",
+			"setEntry",
+			"nestItem",
+			"addItem",
+			"builtData"
+		]
+	},
+	{
+		label: "Kinds of values",
+		labelJa: "値の種類",
+		opcodes: [
+			"string",
+			"number",
+			"boolean",
+			"nullValue"
+		]
+	},
+	{
+		label: "Write",
+		labelJa: "書き出す",
+		opcodes: ["renderYaml", "renderJson"]
+	},
+	{
+		label: "Read",
+		labelJa: "読み込む",
+		opcodes: [
+			"parseText",
+			"lastParseSucceeded",
+			"lastParseDiagnostic"
+		]
+	},
+	{
+		label: "When something goes wrong",
+		labelJa: "うまくいかないとき",
+		opcodes: ["lastError"]
+	},
+	{
+		label: "Build data in one expression",
+		labelJa: "式でデータを組み立てる",
+		more: true,
+		opcodes: [
+			"pair",
+			"map",
+			"sequence",
+			"concat"
+		]
+	},
+	{
+		label: "Check with JSON Schema",
+		labelJa: "JSON Schemaで確かめる",
+		more: true,
+		opcodes: ["validateSchema", "isValidSchema"]
+	},
+	{
+		label: "Details of the last read",
+		labelJa: "読み込みの詳しい情報",
+		more: true,
+		opcodes: [
+			"lastParseFormat",
+			"lastParseLine",
+			"lastParseColumn"
+		]
+	}
+];
 var PARSE_LIMITS = {
 	maxInputBytes: 262144,
 	maxDepth: 64,
@@ -1343,6 +1415,7 @@ var menuDefinitions = block_definitions_default.menus;
 var YamlJsonExtension = class {
 	constructor(scratch) {
 		this.scratch = scratch;
+		this.palette = createPalette(extensionConfig.id, PALETTE);
 		this.buildError = "";
 		this.trees = /* @__PURE__ */ new WeakMap();
 		this.builtByThread = /* @__PURE__ */ new WeakMap();
@@ -1391,7 +1464,7 @@ var YamlJsonExtension = class {
 			name: this.scratch.translate(block_definitions_default.extensionName),
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
-			blocks: visible.map((block) => this.toScratchBlock(block)),
+			blocks: this.palette.arrange(this.paletteHost(), visible.map((block) => this.toScratchBlock(block))),
 			menus: Object.fromEntries(Object.entries(menuDefinitions).filter(([id]) => this.scratch.extensions?.unsandboxed || id !== KIND_MENU).map(([id, menu]) => [id, {
 				acceptReporters: menu.acceptReporters,
 				items: id === "failureMode" ? menu.items.map((value) => ({
@@ -1403,6 +1476,10 @@ var YamlJsonExtension = class {
 				})) : menu.items.map((item) => this.scratch.translate(item))
 			}]))
 		};
+	}
+	/** The button under the blocks. */
+	toggleMoreBlocks() {
+		this.palette.toggleMore(this.scratch.vm?.extensionManager);
 	}
 	buildData(args, util) {
 		this.nest(util, (tree) => tree.openRoot(this.kind(args.KIND)), (tree) => {
@@ -1570,6 +1647,19 @@ var YamlJsonExtension = class {
 			if (!this.hidesDefaultFailureMode) return;
 			this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => void 0);
 		}).catch(() => void 0);
+	}
+	/** A sandboxed extension cannot refresh its palette, so it has no button and shows every block. */
+	paletteHost() {
+		const { BlockType, translate, extensions } = this.scratch;
+		if (extensions?.unsandboxed) return {
+			BlockType,
+			translate
+		};
+		const { LABEL } = BlockType;
+		return {
+			BlockType: LABEL === void 0 ? {} : { LABEL },
+			translate
+		};
 	}
 	toScratchBlock(block) {
 		return {

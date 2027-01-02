@@ -15,7 +15,10 @@ export interface ScratchApi {
         unsandboxed: boolean;
         register(extension: TurboWarpExtension): void;
     };
-    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT' | 'LOOP', string>;
+    BlockType: Record<'COMMAND' | 'REPORTER' | 'BOOLEAN' | 'HAT' | 'LOOP', string> & {
+        readonly LABEL?: string;
+        readonly BUTTON?: string;
+    };
     ArgumentType: Record<'STRING' | 'NUMBER' | 'BOOLEAN', string>;
     Cast: {
         toString(value: unknown): string;
