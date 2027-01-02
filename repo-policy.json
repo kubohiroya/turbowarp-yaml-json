@@ -2,6 +2,12 @@
   "schemaVersion": 1,
   "productName": "TurboWarp YAML/JSON",
   "packageType": "extension",
+  "author": {
+    "name": "Hiroya Kubo",
+    "email": "hiroya@cuc.ac.jp",
+    "url": "https://github.com/kubohiroya"
+  },
+  "repository": "kubohiroya/turbowarp-yaml-json",
   "licensePolicy": "mpl-2.0",
   "readmeLanguages": ["en", "ja"],
   "canonicalReadme": "README.md",
@@ -9,7 +15,8 @@
     "ja": "README.ja.md"
   },
   "node": {
-    "minimum": "24"
+    "minimum": "24",
+    "range": "^22.18.0 || >=24"
   },
   "packageManager": "pnpm",
   "requiredFiles": ["README.md", "README.ja.md", "LICENSE"],
