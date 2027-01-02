@@ -17,7 +17,7 @@ function setup({sandboxed = false, targets = [] as object[], blockly = undefined
   };
   const e = new YamlJsonExtension(scratch as unknown as ScratchApi);
   const util = {target: {}, thread: {peekStack: () => 'b'} as object};
-  return {e, util, listeners, retireThread};
+  return {e, util, listeners, retireThread, scratch};
 }
 const json = (e: YamlJsonExtension, value: unknown) =>
   e.renderJson({FRAGMENT: e.map({ENTRIES: e.pair({KEY: 'n', VALUE: e.number({VALUE: value})})})});
@@ -97,4 +97,14 @@ it('hides the default on the block once the editor can edit it in a form', async
   await new Promise(resolve => setTimeout(resolve));
   expect(register).toHaveBeenCalledOnce();
   expect(hidden()).toEqual(['number']);
+});
+
+it('leaves a failure that would stop the script to the try of Named Functions', () => {
+  const {e, util, retireThread, scratch} = setup();
+  Object.assign((scratch as unknown as {vm: {runtime: object}}).vm.runtime, {[Symbol.for('@kubohiroya/turbowarp-named-functions/errors/v1')]: {catches: () => true}});
+  expect(() => e.number({VALUE: 'x', ON_ERROR: 'stop'}, util)).toThrow(expect.objectContaining({code: 'INVALID_NUMBER'}));
+  expect(e.lastError()).toBe('');
+  e.number({VALUE: 'x', ON_ERROR: 'continue'}, util);
+  expect(e.lastError()).toContain('INVALID_NUMBER');
+  expect(retireThread).not.toHaveBeenCalled();
 });
