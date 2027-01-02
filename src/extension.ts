@@ -1,3 +1,4 @@
+import {createPalette, type PaletteHost} from '@kubohiroya/turbowarp-runtime-adapter/palette';
 import {catchesErrors} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type {BlockUtility, BranchUtility, ScratchApi, TurboWarpExtension} from './runtime-api.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
@@ -14,6 +15,7 @@ import {
   type BlocklyLike,
   type FailureMode
 } from './failure-mode.js';
+import {PALETTE} from './palette.js';
 import {DataTree, type DataKind} from './tree.js';
 import {createFailureNotice, type FailureNotice} from './failure-notice.js';
 import definitions from './block-definitions.json' with {type: 'json'};
@@ -84,6 +86,7 @@ const menuDefinitions = definitions.menus as Record<string, MenuDefinition>;
 
 export class YamlJsonExtension implements TurboWarpExtension {
   private readonly fixedInputs: ReturnType<typeof fixedInputRegistration>;
+  private readonly palette = createPalette(extensionConfig.id, PALETTE);
   private buildError = '';
   private readonly trees = new WeakMap<object, DataTree>();
   /** What each script built. Scripts that answer requests at the same time use the same names. */
@@ -131,7 +134,10 @@ export class YamlJsonExtension implements TurboWarpExtension {
       name: this.scratch.translate(definitions.extensionName),
       docsURI: extensionConfig.docsURI,
       blockIconURI: extensionConfig.blockIconURI,
-      blocks: visible.map((block) => this.toScratchBlock(block)),
+      blocks: this.palette.arrange(
+        this.paletteHost(),
+        visible.map((block) => this.toScratchBlock(block))
+      ),
       menus: Object.fromEntries(
         Object.entries(menuDefinitions)
           .filter(([id]) => this.scratch.extensions?.unsandboxed || id !== KIND_MENU)
@@ -152,6 +158,11 @@ export class YamlJsonExtension implements TurboWarpExtension {
           ])
       )
     };
+  }
+
+  /** The button under the blocks. */
+  public toggleMoreBlocks(): void {
+    this.palette.toggleMore(this.scratch.vm?.extensionManager);
   }
 
   public buildData(args: {KIND: unknown; NAME: unknown}, util: BranchUtility): void {
@@ -509,6 +520,14 @@ export class YamlJsonExtension implements TurboWarpExtension {
           ?.catch(() => undefined);
       })
       .catch(() => undefined);
+  }
+
+  /** A sandboxed extension cannot refresh its palette, so it has no button and shows every block. */
+  private paletteHost(): PaletteHost {
+    const {BlockType, translate, extensions} = this.scratch;
+    if (extensions?.unsandboxed) return {BlockType, translate};
+    const {LABEL} = BlockType;
+    return {BlockType: LABEL === undefined ? {} : {LABEL}, translate};
   }
 
   private toScratchBlock(block: BlockDefinition): Record<string, unknown> {

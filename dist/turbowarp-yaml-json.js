@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: optional
-// Version: 0.14.4
+// Version: 0.14.5
 // Package: @kubohiroya/turbowarp-yaml-json
 // Repository: https://github.com/kubohiroya/turbowarp-yaml-json
 
@@ -64,6 +64,66 @@ var extensionConfig = {
 	docsURI: "https://kubohiroya.github.io/turbowarp-yaml-json/",
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNiIgeT0iOCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjMyIiByeD0iNCIgZmlsbD0iI0E0NTUyQiIvPjxwYXRoIGQ9Ik0xOSAxN2MtMy44NSAwLTIuNzUgMy41LTUuNSA3YzIuNzUgMy41IDIuNzUgMy41IDUuNSA3IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjMuNSIgY3k9IjIxIiByPSIxLjciIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMjggMjFoOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjMuNSIgY3k9IjI3IiByPSIxLjciIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMjggMjdoNS41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4="
 };
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/extension.js
+var isJapanese$1 = ({ translate }) => /^ja(?:-|$)/i.test(translate?.language ?? "");
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/palette.js
+/** The palette of an extension: headings, and a button for the less common blocks. No DOM and no VM. */
+/** The method of the extension that the button calls. TurboWarp looks it up by name on the extension. */
+var PALETTE_BUTTON_METHOD = "toggleMoreBlocks";
+/**
+* Puts the blocks that `getInfo` offers under headings. Every block given comes back once, also those that the palette
+* does not show: the VM learns the blocks of saved projects from here, so they are declared with `hideFromPalette`.
+* That is so for the sections with `more` until `showsMore`, and always for a block that is in no section.
+*/
+function arrangePalette(scratch, sections, blocks, showsMore) {
+	const { LABEL, BUTTON } = scratch.BlockType;
+	const text = (en, ja) => isJapanese$1(scratch) ? ja : scratch.translate(en);
+	const members = ({ opcodes }) => opcodes.flatMap((opcode) => blocks.filter((block) => block.opcode === opcode));
+	const list = (more) => sections.filter((section) => Boolean(section.more) === more).flatMap((section) => {
+		const found = members(section);
+		return found.length === 0 ? [] : [...LABEL ? [{
+			blockType: LABEL,
+			text: text(section.label, section.labelJa)
+		}] : [], ...found];
+	});
+	const common = list(false);
+	const others = list(true);
+	const hide = (entries) => entries.filter(({ opcode }) => opcode !== void 0).map((block) => ({
+		...block,
+		hideFromPalette: true
+	}));
+	const listed = new Set(sections.flatMap(({ opcodes }) => opcodes));
+	const unlisted = hide(blocks.filter(({ opcode }) => opcode !== void 0 && !listed.has(opcode)));
+	if (!BUTTON || others.length === 0) return [
+		...common,
+		...others,
+		...unlisted
+	];
+	const button = {
+		blockType: BUTTON,
+		func: PALETTE_BUTTON_METHOD,
+		text: showsMore ? text("Hide more blocks", "詳しいブロックを隠す") : text("Show more blocks", "詳しいブロックを表示")
+	};
+	return [
+		...common,
+		button,
+		...showsMore ? others : hide(others),
+		...unlisted
+	];
+}
+/** The palette of one extension, which remembers whether it shows more blocks until the page is closed. */
+function createPalette(extensionId, sections) {
+	let showsMore = false;
+	return {
+		arrange: (scratch, blocks) => arrangePalette(scratch, sections, blocks, showsMore),
+		toggleMore(manager) {
+			showsMore = !showsMore;
+			manager?.refreshBlocks?.(extensionId)?.catch(() => void 0);
+		}
+	};
+}
 //#endregion
 //#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
 var ERRORS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/errors/v1");
@@ -6825,6 +6885,79 @@ var japaneseKinds = {
 function isJapanese(translate) {
 	return /^ja(?:-|$)/iu.test(translate.language ?? "");
 }
+//#endregion
+//#region src/palette.ts
+/** What the palette shows, in order. */
+var PALETTE = [
+	{
+		label: "Build data",
+		labelJa: "データを作る",
+		opcodes: [
+			"buildData",
+			"nestEntry",
+			"setEntry",
+			"nestItem",
+			"addItem",
+			"builtData"
+		]
+	},
+	{
+		label: "Kinds of values",
+		labelJa: "値の種類",
+		opcodes: [
+			"string",
+			"number",
+			"boolean",
+			"nullValue"
+		]
+	},
+	{
+		label: "Write",
+		labelJa: "書き出す",
+		opcodes: ["renderYaml", "renderJson"]
+	},
+	{
+		label: "Read",
+		labelJa: "読み込む",
+		opcodes: [
+			"parseText",
+			"lastParseSucceeded",
+			"lastParseDiagnostic"
+		]
+	},
+	{
+		label: "When something goes wrong",
+		labelJa: "うまくいかないとき",
+		opcodes: ["lastError"]
+	},
+	{
+		label: "Build data in one expression",
+		labelJa: "式でデータを組み立てる",
+		more: true,
+		opcodes: [
+			"pair",
+			"map",
+			"sequence",
+			"concat"
+		]
+	},
+	{
+		label: "Check with JSON Schema",
+		labelJa: "JSON Schemaで確かめる",
+		more: true,
+		opcodes: ["validateSchema", "isValidSchema"]
+	},
+	{
+		label: "Details of the last read",
+		labelJa: "読み込みの詳しい情報",
+		more: true,
+		opcodes: [
+			"lastParseFormat",
+			"lastParseLine",
+			"lastParseColumn"
+		]
+	}
+];
 //#endregion
 //#region node_modules/.pnpm/jsonc-parser@3.3.1/node_modules/jsonc-parser/lib/esm/impl/scanner.js
 var import_ajv = /* @__PURE__ */ __toESM(require_ajv(), 1);
@@ -14163,6 +14296,7 @@ var menuDefinitions = block_definitions_default.menus;
 var YamlJsonExtension = class {
 	constructor(scratch) {
 		this.scratch = scratch;
+		this.palette = createPalette(extensionConfig.id, PALETTE);
 		this.buildError = "";
 		this.trees = /* @__PURE__ */ new WeakMap();
 		this.builtByThread = /* @__PURE__ */ new WeakMap();
@@ -14211,7 +14345,7 @@ var YamlJsonExtension = class {
 			name: this.scratch.translate(block_definitions_default.extensionName),
 			docsURI: extensionConfig.docsURI,
 			blockIconURI: extensionConfig.blockIconURI,
-			blocks: visible.map((block) => this.toScratchBlock(block)),
+			blocks: this.palette.arrange(this.paletteHost(), visible.map((block) => this.toScratchBlock(block))),
 			menus: Object.fromEntries(Object.entries(menuDefinitions).filter(([id]) => this.scratch.extensions?.unsandboxed || id !== KIND_MENU).map(([id, menu]) => [id, {
 				acceptReporters: menu.acceptReporters,
 				items: id === "failureMode" ? menu.items.map((value) => ({
@@ -14223,6 +14357,10 @@ var YamlJsonExtension = class {
 				})) : menu.items.map((item) => this.scratch.translate(item))
 			}]))
 		};
+	}
+	/** The button under the blocks. */
+	toggleMoreBlocks() {
+		this.palette.toggleMore(this.scratch.vm?.extensionManager);
 	}
 	buildData(args, util) {
 		this.nest(util, (tree) => tree.openRoot(this.kind(args.KIND)), (tree) => {
@@ -14390,6 +14528,19 @@ var YamlJsonExtension = class {
 			if (!this.hidesDefaultFailureMode) return;
 			this.scratch.vm?.extensionManager?.refreshBlocks?.(extensionConfig.id)?.catch(() => void 0);
 		}).catch(() => void 0);
+	}
+	/** A sandboxed extension cannot refresh its palette, so it has no button and shows every block. */
+	paletteHost() {
+		const { BlockType, translate, extensions } = this.scratch;
+		if (extensions?.unsandboxed) return {
+			BlockType,
+			translate
+		};
+		const { LABEL } = BlockType;
+		return {
+			BlockType: LABEL === void 0 ? {} : { LABEL },
+			translate
+		};
 	}
 	toScratchBlock(block) {
 		return {
