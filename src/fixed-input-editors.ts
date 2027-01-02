@@ -1,105 +1,34 @@
-import {parseFixedNumberInput} from '@kubohiroya/turbowarp-extension-data-editor/schema';
-import {createFixedInputRegistration} from '@kubohiroya/turbowarp-extension-data-editor';
-import type {FixedInputBinding, FixedInputEditorOptions, JsonValue, LiteralValue} from '@kubohiroya/turbowarp-extension-data-editor';
-import {FAILURE_MODES, failureModeText, type FailureMode} from './failure-mode.js';
+import {createFixedInputRegistration, fixedChoiceBinding, fixedNumberBinding} from '@kubohiroya/turbowarp-extension-data-editor';
+import type {FixedInputBinding, FixedInputEditorOptions} from '@kubohiroya/turbowarp-extension-data-editor';
+import {FAILURE_MODES, failureModeText} from './failure-mode.js';
 import {fixedInputBundle} from './fixed-input-schema.js';
-const extensionId = "kubohiroyayamljson";
-const repository = "turbowarp-yaml-json";
-interface Field {opcode: string; argument: string; control: 'number' | 'enum'; choices: readonly string[];
-  normalization: string; shape: string; maxBytes: boolean}
-const fields: readonly Field[] = [
-  {
-    "opcode": "number",
-    "argument": "VALUE",
-    "control": "number",
-    "choices": [],
-    "normalization": "identity",
-    "shape": "math_number.NUM",
-    "maxBytes": false
-  },
-  {
-    "opcode": "number",
-    "argument": "ON_ERROR",
-    "control": "enum",
-    "choices": FAILURE_MODES,
-    "normalization": "identity",
-    "shape": "direct-field-dropdown",
-    "maxBytes": false
-  },
-  {
-    "opcode": "parseText",
-    "argument": "FORMAT",
-    "control": "enum",
-    "choices": [
-      "auto",
-      "YAML",
-      "JSON"
-    ],
-    "normalization": "parse-format",
-    "shape": "direct-field-dropdown",
-    "maxBytes": false
-  }
-];
-function literalString(value: JsonValue | LiteralValue): string {
-  if (typeof value !== 'string') throw new TypeError('Expected a string literal.');
-  return value;
-}
-/** Legacy nonempty finite aliases are projections; opening never creates a write. */
-export function existingFixedNumber(value: JsonValue | LiteralValue): number {
-  if ((typeof value !== 'string' && typeof value !== 'number') ||
-      (typeof value === 'string' && value.trim() === '')) throw new TypeError('Unavailable numeric projection.');
-  const number = Number(value);
-  if (!Number.isFinite(number)) throw new TypeError('Unavailable numeric projection.');
-  return number;
-}
-function normalizeChoice(field: Field, raw: string): string {
-  if (field.normalization === 'lowercase') return raw.toLowerCase();
-  if (field.normalization === 'method') return raw.trim().toUpperCase();
-  if (field.normalization === 'trim') return raw.trim();
-  if (field.normalization === 'parse-format') {
-    const lower = raw.trim().toLowerCase();
-    return lower === 'json' ? 'JSON' : lower === 'yaml' ? 'YAML' : lower === 'auto' ? 'auto' : raw;
-  }
-  return raw;
-}
+
+const extensionId = 'kubohiroyayamljson';
+const repository = 'turbowarp-yaml-json';
+const number = (opcode: string, argument: string): FixedInputBinding =>
+  fixedNumberBinding({argument, schemaBundle: fixedInputBundle(opcode, argument)});
 type Translate = (text: string) => string;
-/** Labels follow the editor's language; the saved values do not. */
-function failureControl(translate: Translate): NonNullable<FixedInputBinding['control']> {
-  return {kind: 'enum', label: translate('When it fails'),
-    choices: FAILURE_MODES.map((value: FailureMode) => ({value, label: translate(failureModeText[value])}))};
-}
-function binding(field: Field, translate: Translate): FixedInputBinding {
-  return {argument: field.argument, schemaBundle: fixedInputBundle(field.opcode, field.argument),
-    control: field.argument === 'ON_ERROR' ? failureControl(translate) : {kind: field.control, ...(field.control === 'enum' ? {choices: field.choices.map(value => ({value}))} : {})},
-    read(value) {return field.control === 'number' ? existingFixedNumber(value) : normalizeChoice(field, literalString(value));},
-    encode(value) {
-      if (field.control === 'number') {
-        const parsed = parseFixedNumberInput(value);
-        if (parsed.kind !== 'valid') throw new TypeError('Invalid new numeric input.');
-        return parsed.token;
-      }
-      const raw = literalString(value), normalized = normalizeChoice(field, raw);
-      if (!field.choices.includes(normalized)) throw new TypeError('Unsupported fixed choice.');
-      return field.shape === 'menu-shadow' || field.shape === 'direct-field-dropdown' ? normalized : raw;
-    },
-    validateCandidate(value) {
-      try {
-        if (field.control === 'number') {
-          const number = existingFixedNumber(value);
-          if (field.maxBytes && (!Number.isSafeInteger(Math.trunc(number)) || Math.trunc(number) < 1)) return [{message: 'Invalid named body size.'}];
-          return [];
-        }
-        return field.choices.includes(normalizeChoice(field, literalString(value))) ? [] : [{message: 'Unsupported fixed choice.'}];
-      } catch {return [{message: 'Invalid fixed input.'}];}
-    }
-  };
-}
-export const createFixedInputEditors = (translate: Translate = text => text): readonly FixedInputEditorOptions[] => [...new Set(fields.map(f => f.opcode))].map(opcode => ({
+const editor = (opcode: string, bindings: readonly FixedInputBinding[]): FixedInputEditorOptions => ({
   apiVersion: 1, extensionId, editorId: `${opcode}-fixed-inputs`, opcodes: [`${extensionId}_${opcode}`],
-  contractId: `${repository}/${opcode}`, contractRevision: opcode === 'number' ? 'fixed-inputs-v2' : 'fixed-inputs-v1',
-  bindings: fields.filter(field => field.opcode === opcode).map(field => binding(field, translate)),
+  contractId: `${repository}/${opcode}`, contractRevision: opcode === 'number' ? 'fixed-inputs-v2' : 'fixed-inputs-v1', bindings,
   validationContext: () => ({consumerId: repository, nowMs: 0, settings: null})
-}));
+});
+const formats = ['auto', 'YAML', 'JSON'];
+const format = (value: string) => formats.find(name => name.toLowerCase() === value.trim().toLowerCase()) ?? value;
+
+/** Labels follow the editor's language; the saved values do not. */
+export const createFixedInputEditors = (translate: Translate = text => text): readonly FixedInputEditorOptions[] => [
+  editor('number', [
+    number('number', 'VALUE'),
+    fixedChoiceBinding({argument: 'ON_ERROR', schemaBundle: fixedInputBundle('number', 'ON_ERROR'), label: translate('When it fails'),
+      choices: FAILURE_MODES.map(value => ({value, label: translate(failureModeText[value])}))})
+  ]),
+  editor('parseText', [
+    fixedChoiceBinding({argument: 'FORMAT', schemaBundle: fixedInputBundle('parseText', 'FORMAT'),
+      choices: formats.map(value => ({value})), normalize: format})
+  ])
+];
+
 export const fixedInputEditors = createFixedInputEditors();
 
 export const fixedInputRegistration = (scratch: unknown, translate?: Translate) =>

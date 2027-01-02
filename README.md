@@ -69,7 +69,7 @@ pnpm install --frozen-lockfile
 The package is version-pinned when used from npm:
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-yaml-json@0.14.2
+pnpm add --save-exact @kubohiroya/turbowarp-yaml-json@0.14.3
 ```
 
 ## Quick Start
