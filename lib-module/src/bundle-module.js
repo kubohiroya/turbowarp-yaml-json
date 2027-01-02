@@ -41,11 +41,83 @@ function parseFixedNumberInput(input) {
 		value
 	}) : invalidNumber;
 }
-/** Registers at once, and again for each project until disposed. */
+/** Reads a saved number. Spellings such as `001` are projections only; blank and nonfinite text throws. */
+function readFixedNumber(value) {
+	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Invalid numeric projection.");
+	const number = Number(value);
+	if (!Number.isFinite(number)) throw new TypeError("Invalid numeric projection.");
+	return number;
+}
+var validateCandidate = ({ argument, validate }, accepts) => (candidate, _context, snapshot) => {
+	try {
+		if (accepts(candidate) && (!validate || validate(candidate, snapshot))) return [];
+	} catch (_a) {}
+	return [{
+		path: argument,
+		message: "Check this value before saving."
+	}];
+};
+var labelled = ({ label, help }) => ({
+	...label === void 0 ? {} : { label },
+	...help === void 0 ? {} : { help }
+});
+/** A number input: old spellings are shown, and only a strict new number is written. */
+function fixedNumberBinding(options) {
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "number",
+			...labelled(options)
+		},
+		read: readFixedNumber,
+		encode(value) {
+			const parsed = parseFixedNumberInput(value);
+			if (parsed.kind !== "valid") throw new TypeError("Invalid new number.");
+			return parsed.token;
+		},
+		validateCandidate: validateCandidate(options, (candidate) => {
+			readFixedNumber(candidate);
+			return true;
+		})
+	};
+}
+/** A closed list of values. An unknown saved value is shown as it is until a choice replaces it. */
+function fixedChoiceBinding(options) {
+	const { choices, normalize = (value) => value } = options;
+	const known = (value) => choices.some((choice) => choice.value === value);
+	return {
+		argument: options.argument,
+		schemaBundle: options.schemaBundle,
+		control: {
+			kind: "enum",
+			...labelled(options),
+			choices
+		},
+		read(value) {
+			if (typeof value !== "string") throw new TypeError("Invalid string projection.");
+			const choice = normalize(value);
+			return known(choice) ? choice : value;
+		},
+		encode(value) {
+			if (typeof value !== "string" || !known(value)) throw new TypeError("Invalid new enum value.");
+			return value;
+		},
+		validateCandidate: validateCandidate(options, known)
+	};
+}
+var methods = {
+	fixedInputs: "registerFixedInputEditor",
+	schemaBundles: "registerSchemaBundle",
+	sourceEditors: "registerSourceEditor"
+};
+/** Registers at once, and again for each project until disposed. Kinds that the GUI lacks are left out. */
 function startRegistration(scratch, runtime, definitions) {
 	const { gui = {} } = scratch || {};
 	const api = gui.blockEditors;
-	if (!api || api.apiVersion !== 1 || typeof api.registerFixedInputEditor !== "function") return void 0;
+	if (!api || api.apiVersion !== 1) return void 0;
+	const kinds = Object.keys(methods).filter((kind) => definitions[kind] && typeof api[methods[kind]] === "function");
+	if (!kinds.length) return void 0;
 	const events = runtime || {};
 	const removers = [];
 	let registered = false;
@@ -55,13 +127,13 @@ function startRegistration(scratch, runtime, definitions) {
 		registered = false;
 		for (const remove of removers.splice(0).reverse()) remove();
 	};
-	const register = () => {
-		if (disposed || registered) return;
+	const read = () => kinds.map((kind) => [methods[kind], definitions[kind]()]);
+	const add = (groups) => {
 		registered = true;
 		try {
-			for (const definition of definitions) {
-				const remove = api.registerFixedInputEditor(definition);
-				if (typeof remove !== "function") throw new TypeError("Invalid fixed input registration disposer.");
+			for (const [method, group] of groups) for (const definition of group) {
+				const remove = api[method](definition);
+				if (typeof remove !== "function") throw new TypeError("Invalid block editor registration disposer.");
 				removers.push(remove);
 			}
 		} catch (error) {
@@ -69,12 +141,21 @@ function startRegistration(scratch, runtime, definitions) {
 			throw error;
 		}
 	};
+	const register = () => {
+		if (!disposed && !registered) add(read());
+	};
+	const refresh = () => {
+		if (disposed || between) return;
+		const groups = read();
+		release();
+		add(groups);
+	};
 	const restore = () => {
 		between = false;
 		try {
 			register();
 		} catch (error) {
-			console.error("Fixed input editors were not registered again:", error);
+			console.error("Block editors were not registered again:", error);
 		}
 	};
 	const suspend = () => {
@@ -102,6 +183,7 @@ function startRegistration(scratch, runtime, definitions) {
 	}
 	return {
 		register,
+		refresh,
 		betweenProjects: () => between,
 		dispose
 	};
@@ -135,7 +217,7 @@ function createFixedInputRegistration(scratch, definitions, { waitForProject = f
 			if (!visible.length) return;
 			activeApi = gui.blockEditors;
 			activeEditors = editors;
-			current = startRegistration(scratch, vm.runtime, visible);
+			current = startRegistration(scratch, vm.runtime, { fixedInputs: () => visible });
 		},
 		dispose() {
 			disposed = true;
@@ -290,120 +372,45 @@ function fixedInputBundle(opcode, argument) {
 }
 var extensionId = "kubohiroyayamljson";
 var repository = "turbowarp-yaml-json";
-var fields = [
-	{
-		"opcode": "number",
-		"argument": "VALUE",
-		"control": "number",
-		"choices": [],
-		"normalization": "identity",
-		"shape": "math_number.NUM",
-		"maxBytes": false
-	},
-	{
-		"opcode": "number",
-		"argument": "ON_ERROR",
-		"control": "enum",
-		"choices": FAILURE_MODES,
-		"normalization": "identity",
-		"shape": "direct-field-dropdown",
-		"maxBytes": false
-	},
-	{
-		"opcode": "parseText",
-		"argument": "FORMAT",
-		"control": "enum",
-		"choices": [
-			"auto",
-			"YAML",
-			"JSON"
-		],
-		"normalization": "parse-format",
-		"shape": "direct-field-dropdown",
-		"maxBytes": false
-	}
-];
-function literalString(value) {
-	if (typeof value !== "string") throw new TypeError("Expected a string literal.");
-	return value;
-}
-/** Legacy nonempty finite aliases are projections; opening never creates a write. */
-function existingFixedNumber(value) {
-	if (typeof value !== "string" && typeof value !== "number" || typeof value === "string" && value.trim() === "") throw new TypeError("Unavailable numeric projection.");
-	const number = Number(value);
-	if (!Number.isFinite(number)) throw new TypeError("Unavailable numeric projection.");
-	return number;
-}
-function normalizeChoice(field, raw) {
-	if (field.normalization === "lowercase") return raw.toLowerCase();
-	if (field.normalization === "method") return raw.trim().toUpperCase();
-	if (field.normalization === "trim") return raw.trim();
-	if (field.normalization === "parse-format") {
-		const lower = raw.trim().toLowerCase();
-		return lower === "json" ? "JSON" : lower === "yaml" ? "YAML" : lower === "auto" ? "auto" : raw;
-	}
-	return raw;
-}
-/** Labels follow the editor's language; the saved values do not. */
-function failureControl(translate) {
-	return {
-		kind: "enum",
-		label: translate("When it fails"),
-		choices: FAILURE_MODES.map((value) => ({
-			value,
-			label: translate(failureModeText[value])
-		}))
-	};
-}
-function binding(field, translate) {
-	return {
-		argument: field.argument,
-		schemaBundle: fixedInputBundle(field.opcode, field.argument),
-		control: field.argument === "ON_ERROR" ? failureControl(translate) : {
-			kind: field.control,
-			...field.control === "enum" ? { choices: field.choices.map((value) => ({ value })) } : {}
-		},
-		read(value) {
-			return field.control === "number" ? existingFixedNumber(value) : normalizeChoice(field, literalString(value));
-		},
-		encode(value) {
-			if (field.control === "number") {
-				const parsed = parseFixedNumberInput(value);
-				if (parsed.kind !== "valid") throw new TypeError("Invalid new numeric input.");
-				return parsed.token;
-			}
-			const raw = literalString(value), normalized = normalizeChoice(field, raw);
-			if (!field.choices.includes(normalized)) throw new TypeError("Unsupported fixed choice.");
-			return field.shape === "menu-shadow" || field.shape === "direct-field-dropdown" ? normalized : raw;
-		},
-		validateCandidate(value) {
-			try {
-				if (field.control === "number") {
-					const number = existingFixedNumber(value);
-					if (field.maxBytes && (!Number.isSafeInteger(Math.trunc(number)) || Math.trunc(number) < 1)) return [{ message: "Invalid named body size." }];
-					return [];
-				}
-				return field.choices.includes(normalizeChoice(field, literalString(value))) ? [] : [{ message: "Unsupported fixed choice." }];
-			} catch {
-				return [{ message: "Invalid fixed input." }];
-			}
-		}
-	};
-}
-var createFixedInputEditors = (translate = (text) => text) => [...new Set(fields.map((f) => f.opcode))].map((opcode) => ({
+var number = (opcode, argument) => fixedNumberBinding({
+	argument,
+	schemaBundle: fixedInputBundle(opcode, argument)
+});
+var editor = (opcode, bindings) => ({
 	apiVersion: 1,
 	extensionId,
 	editorId: `${opcode}-fixed-inputs`,
 	opcodes: [`${extensionId}_${opcode}`],
 	contractId: `${repository}/${opcode}`,
 	contractRevision: opcode === "number" ? "fixed-inputs-v2" : "fixed-inputs-v1",
-	bindings: fields.filter((field) => field.opcode === opcode).map((field) => binding(field, translate)),
+	bindings,
 	validationContext: () => ({
 		consumerId: repository,
 		nowMs: 0,
 		settings: null
 	})
-}));
+});
+var formats = [
+	"auto",
+	"YAML",
+	"JSON"
+];
+var format = (value) => formats.find((name) => name.toLowerCase() === value.trim().toLowerCase()) ?? value;
+/** Labels follow the editor's language; the saved values do not. */
+var createFixedInputEditors = (translate = (text) => text) => [editor("number", [number("number", "VALUE"), fixedChoiceBinding({
+	argument: "ON_ERROR",
+	schemaBundle: fixedInputBundle("number", "ON_ERROR"),
+	label: translate("When it fails"),
+	choices: FAILURE_MODES.map((value) => ({
+		value,
+		label: translate(failureModeText[value])
+	}))
+})]), editor("parseText", [fixedChoiceBinding({
+	argument: "FORMAT",
+	schemaBundle: fixedInputBundle("parseText", "FORMAT"),
+	choices: formats.map((value) => ({ value })),
+	normalize: format
+})])];
 createFixedInputEditors();
 var fixedInputRegistration = (scratch, translate) => createFixedInputRegistration(scratch, () => createFixedInputEditors(translate), { waitForProject: true });
 /**
