@@ -1,3 +1,4 @@
+import { catchesErrors } from "@kubohiroya/turbowarp-runtime-adapter/ports";
 import Ajv from "ajv";
 import { parse, printParseErrorCode } from "jsonc-parser";
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseDocument } from "yaml";
@@ -1537,9 +1538,10 @@ var YamlJsonExtension = class {
 	}
 	reportFailure(code, text, stop, util) {
 		if (isMonitor(util)) return;
+		const runtime = this.scratch.vm?.runtime;
+		if (stop && catchesErrors(runtime, util?.thread)) throw Object.assign(new Error(text), { code });
 		this.buildError = text;
 		if (!util?.thread) return;
-		const runtime = this.scratch.vm?.runtime;
 		const blockId = runningBlockId(util.thread);
 		if (stop) runtime?.sequencer?.retireThread(util.thread);
 		if (!this.notice) return;

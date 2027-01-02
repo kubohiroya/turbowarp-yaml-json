@@ -1,3 +1,4 @@
+import {catchesErrors} from '@kubohiroya/turbowarp-runtime-adapter/ports';
 import type {BlockUtility, BranchUtility, ScratchApi, TurboWarpExtension} from './runtime-api.js';
 import {fixedInputRegistration} from './fixed-input-editors.js';
 import {extensionConfig} from './config.js';
@@ -439,9 +440,11 @@ export class YamlJsonExtension implements TurboWarpExtension {
 
   private reportFailure(code: string, text: string, stop: boolean, util?: BlockUtility): void {
     if (isMonitor(util)) return;
+    const runtime = this.scratch.vm?.runtime;
+    // In the `try` of Named Functions a failure that would stop the script goes there instead.
+    if (stop && catchesErrors(runtime, util?.thread)) throw Object.assign(new Error(text), {code});
     this.buildError = text;
     if (!util?.thread) return;
-    const runtime = this.scratch.vm?.runtime;
     // Read before stopping, which empties the thread's stack.
     const blockId = runningBlockId(util.thread);
     if (stop) runtime?.sequencer?.retireThread(util.thread);

@@ -4,7 +4,7 @@
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: optional
-// Version: 0.14.3
+// Version: 0.14.4
 // Package: @kubohiroya/turbowarp-yaml-json
 // Repository: https://github.com/kubohiroya/turbowarp-yaml-json
 
@@ -64,6 +64,18 @@ var extensionConfig = {
 	docsURI: "https://kubohiroya.github.io/turbowarp-yaml-json/",
 	blockIconURI: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3QgeD0iNiIgeT0iOCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjMyIiByeD0iNCIgZmlsbD0iI0E0NTUyQiIvPjxwYXRoIGQ9Ik0xOSAxN2MtMy44NSAwLTIuNzUgMy41LTUuNSA3YzIuNzUgMy41IDIuNzUgMy41IDUuNSA3IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjMuNSIgY3k9IjIxIiByPSIxLjciIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMjggMjFoOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjIuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PGNpcmNsZSBjeD0iMjMuNSIgY3k9IjI3IiByPSIxLjciIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMjggMjdoNS41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmZmZmYiIHN0cm9rZS13aWR0aD0iMi44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4="
 };
+//#endregion
+//#region node_modules/.pnpm/@kubohiroya+turbowarp-runtime-adapter@0.8.4/node_modules/@kubohiroya/turbowarp-runtime-adapter/dist/ports.js
+var ERRORS_PORT = Symbol.for("@kubohiroya/turbowarp-named-functions/errors/v1");
+/**
+* Whether the `try` block of Named Functions 0.36.0 or later would catch an error of a block that this thread runs now.
+* An extension that keeps its failures for a block such as `last error` throws the error instead, or rejects its
+* promise, when this is true. Ask when the block fails: after a wait, the script can have left the `try`.
+*/
+function catchesErrors(runtime, thread) {
+	const port = runtime && Reflect.get(runtime, ERRORS_PORT);
+	return thread !== void 0 && port?.catches?.(thread) === true;
+}
 //#endregion
 //#region node_modules/.pnpm/ajv@8.20.0/node_modules/ajv/dist/compile/codegen/code.js
 var require_code$1 = /* @__PURE__ */ __commonJSMin(((exports) => {
@@ -14346,9 +14358,10 @@ var YamlJsonExtension = class {
 	}
 	reportFailure(code, text, stop, util) {
 		if (isMonitor(util)) return;
+		const runtime = this.scratch.vm?.runtime;
+		if (stop && catchesErrors(runtime, util?.thread)) throw Object.assign(new Error(text), { code });
 		this.buildError = text;
 		if (!util?.thread) return;
-		const runtime = this.scratch.vm?.runtime;
 		const blockId = runningBlockId(util.thread);
 		if (stop) runtime?.sequencer?.retireThread(util.thread);
 		if (!this.notice) return;
